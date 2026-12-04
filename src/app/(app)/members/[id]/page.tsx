@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Phone } from "lucide-react";
-import { Avatar, Badge, buttonClass, Card, PositionBadge } from "@/components/ui";
+import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge } from "@/components/ui";
 import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
@@ -22,7 +22,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
     .eq("status", "yes");
 
   return (
-    <>
+    <Narrow>
       <Link href="/members" className="mb-3 inline-block text-sm text-muted">← Thành viên</Link>
       <Card className="relative overflow-hidden pb-5 pt-8 text-center">
         <div aria-hidden className="absolute inset-x-0 top-0 h-16 bg-brand-navy" />
@@ -62,6 +62,6 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
           </Link>
         )}
       </Card>
-    </>
+    </Narrow>
   );
 }

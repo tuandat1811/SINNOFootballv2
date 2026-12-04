@@ -12,13 +12,20 @@ const items = [
   { href: "/profile", label: "Tôi", icon: UserRound },
 ];
 
-export function BottomNav() {
+function useIsActive() {
   const path = usePathname();
+  return (href: string) =>
+    href === "/" ? path === "/" : path.startsWith(href) || (href === "/schedule" && path.startsWith("/matches"));
+}
+
+/** Thanh điều hướng dưới đáy – chỉ hiện trên điện thoại */
+export function BottomNav() {
+  const isActive = useIsActive();
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur">
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur md:hidden">
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {items.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/schedule" && path.startsWith("/matches"));
+          const active = isActive(href);
           return (
             <li key={href}>
               <Link
@@ -30,6 +37,34 @@ export function BottomNav() {
               >
                 {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand-red" />}
                 <Icon className="size-5.5" strokeWidth={active ? 2.4 : 1.8} />
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Menu ngang trên header – hiện từ tablet trở lên */
+export function TopNav() {
+  const isActive = useIsActive();
+  return (
+    <nav className="hidden md:block">
+      <ul className="flex items-center gap-1">
+        {items.map(({ href, label, icon: Icon }) => {
+          const active = isActive(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition",
+                  active ? "bg-brand-red/10 text-brand-red" : "text-muted hover:bg-canvas hover:text-fg",
+                )}
+              >
+                <Icon className="size-4" strokeWidth={active ? 2.4 : 2} />
                 {label}
               </Link>
             </li>

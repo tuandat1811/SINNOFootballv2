@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Avatar, Card, Field, Input, PageTitle, Select } from "@/components/ui";
+import { Avatar, Card, Field, Input, Narrow, PageTitle, Select } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
@@ -18,7 +18,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
   const m = data as Profile;
 
   return (
-    <>
+    <Narrow>
       <Link href="/admin" className="mb-3 inline-block text-sm text-muted">← Quản trị</Link>
       <PageTitle>Quản lý thành viên</PageTitle>
       <Card>
@@ -56,6 +56,6 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
           <SubmitButton className="w-full">Lưu</SubmitButton>
         </ActionForm>
       </Card>
-    </>
+    </Narrow>
   );
 }

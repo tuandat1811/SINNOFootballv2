@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, QrCode, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, cn, Empty, Field, Input, PageTitle, SectionTitle, Select } from "@/components/ui";
+import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { currentPeriod, formatDate, formatVND, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -63,6 +63,8 @@ export default async function FundPage() {
     <>
       <PageTitle>Quỹ CLB</PageTitle>
 
+      <Columns>
+      <Main>
       {/* SỐ DƯ */}
       <div className="relative overflow-hidden rounded-3xl bg-brand-red p-5 text-white shadow-lg">
         <div aria-hidden className="absolute -right-8 -top-8 size-32 rotate-45 bg-brand-yellow" />
@@ -174,7 +176,7 @@ export default async function FundPage() {
       {admin && (
         <>
           <SectionTitle>Công cụ thủ quỹ</SectionTitle>
-          <div className="space-y-2">
+          <div className="grid items-start gap-2 md:grid-cols-2">
             <Card>
               <details>
                 <summary className="cursor-pointer font-semibold">Tạo quỹ tháng</summary>
@@ -256,6 +258,9 @@ export default async function FundPage() {
         </>
       )}
 
+      </Main>
+
+      <Side>
       {/* LỊCH SỬ */}
       <SectionTitle>Lịch sử thu chi</SectionTitle>
       {history.length === 0 ? (
@@ -264,7 +269,7 @@ export default async function FundPage() {
         <Card className="divide-y divide-line p-0">
           {history.map((r) => (
             <div key={r.id} className="flex items-center gap-3 px-4 py-2.5">
-              <div className={cn("flex size-8 items-center justify-center rounded-full", r.in ? "bg-emerald-50 text-emerald-600" : "bg-brand-red/10 text-brand-red")}>
+              <div className={cn("flex size-8 items-center justify-center rounded-full", r.in ? "bg-success-soft text-success" : "bg-brand-red/10 text-brand-red")}>
                 {r.in ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
               </div>
               <div className="min-w-0 flex-1">
@@ -274,7 +279,7 @@ export default async function FundPage() {
                   {r.sub && ` · ${r.sub}`}
                 </p>
               </div>
-              <span className={cn("text-sm font-bold", r.in ? "text-emerald-600" : "text-brand-red")}>
+              <span className={cn("text-sm font-bold", r.in ? "text-success" : "text-brand-red")}>
                 {r.in ? "+" : "−"}
                 {formatVND(r.amount)}
               </span>
@@ -298,6 +303,8 @@ export default async function FundPage() {
           ))}
         </Card>
       )}
+      </Side>
+      </Columns>
     </>
   );
 }

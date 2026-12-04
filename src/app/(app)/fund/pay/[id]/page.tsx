@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CopyButton } from "@/components/copy-button";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, Badge, Card, PageTitle } from "@/components/ui";
+import { Alert, Badge, Card, Narrow, PageTitle } from "@/components/ui";
 import { requireActive } from "@/lib/auth";
 import { bankName, vietQrUrl } from "@/lib/banks";
 import { formatVND, shortName, toTransferText } from "@/lib/format";
@@ -26,7 +26,7 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
   const ready = settings.bank_bin && settings.bank_account;
 
   return (
-    <>
+    <Narrow>
       <Link href="/fund" className="mb-3 inline-block text-sm text-muted">← Quỹ</Link>
       <PageTitle>Thanh toán</PageTitle>
 
@@ -88,7 +88,7 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
           <SubmitButton className="w-full">Tôi đã chuyển khoản</SubmitButton>
         </ActionForm>
       )}
-    </>
+    </Narrow>
   );
 }
 

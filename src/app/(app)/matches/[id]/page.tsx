@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarClock, Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
+import { Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, Avatar, Badge, buttonClass, Card, cn, Field, Input, PositionBadge, SectionTitle, Select } from "@/components/ui";
+import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
@@ -29,6 +29,8 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
     <>
       <Link href="/schedule" className="mb-3 inline-block text-sm text-muted">← Lịch đá</Link>
 
+      <Columns>
+      <Main>
       {/* THẺ BUỔI ĐÁ */}
       <div className="relative overflow-hidden rounded-3xl bg-brand-navy p-5 text-white shadow-lg">
         <div aria-hidden className="absolute -right-6 -top-6 size-28 rotate-45 bg-brand-yellow/90" />
@@ -44,7 +46,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
               </p>
             )}
             <p className="flex items-center gap-1.5">
-              <CalendarClock className="size-4" /> {m.duration_minutes} phút · phí khách {m.guest_fee == null ? "chốt sau trận" : formatVND(m.guest_fee)}
+              <Coins className="size-4" /> Phí khách {m.guest_fee == null ? "chốt sau trận" : formatVND(m.guest_fee)}
             </p>
             {m.note && <p className="pt-1">{m.note}</p>}
           </div>
@@ -117,6 +119,9 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         </Link>
       )}
 
+      </Main>
+
+      <Side>
       {/* DANH SÁCH */}
       <SectionTitle>Tham gia · {going.length}</SectionTitle>
       <Card className="p-0">
@@ -158,12 +163,12 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         <div className="mt-3 space-y-2 text-sm">
           {notGoing.length > 0 && (
             <p className="text-muted">
-              <b className="text-brand-ink">Vắng ({notGoing.length}):</b> {notGoing.map((p) => shortName(p)).join(", ")}
+              <b className="text-fg">Vắng ({notGoing.length}):</b> {notGoing.map((p) => shortName(p)).join(", ")}
             </p>
           )}
           {noAnswer.length > 0 && (
             <p className="text-muted">
-              <b className="text-brand-ink">Chưa trả lời ({noAnswer.length}):</b> {noAnswer.map((p) => shortName(p)).join(", ")}
+              <b className="text-fg">Chưa trả lời ({noAnswer.length}):</b> {noAnswer.map((p) => shortName(p)).join(", ")}
             </p>
           )}
         </div>
@@ -265,9 +270,6 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
               <Field label="Ngày giờ">
                 <Input name="starts_at" type="datetime-local" defaultValue={isoToVnLocal(m.starts_at)} />
               </Field>
-              <Field label="Thời lượng (phút)">
-                <Input name="duration_minutes" type="number" min={30} step={15} defaultValue={m.duration_minutes} />
-              </Field>
               <Field label="Sân">
                 <Input name="location" defaultValue={m.location ?? ""} />
               </Field>
@@ -302,6 +304,8 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
           </Card>
         </>
       )}
+      </Side>
+      </Columns>
     </>
   );
 }

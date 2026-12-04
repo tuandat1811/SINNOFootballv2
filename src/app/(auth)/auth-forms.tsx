@@ -19,7 +19,7 @@ export function LoginForm({ next }: { next?: string }) {
       {state?.error && <Alert>{state.error}</Alert>}
       <SubmitButton className="w-full" pendingText="Đang đăng nhập…">Đăng nhập</SubmitButton>
       <div className="flex justify-between text-sm">
-        <Link href="/forgot-password" className="text-muted hover:text-brand-navy">Quên mật khẩu?</Link>
+        <Link href="/forgot-password" className="text-muted hover:text-accent">Quên mật khẩu?</Link>
         <Link href="/register" className="font-semibold text-brand-red">Đăng ký</Link>
       </div>
     </form>
@@ -66,7 +66,7 @@ export function ForgotForm() {
       {state?.message && <Alert tone="green">{state.message}</Alert>}
       <SubmitButton className="w-full">Gửi link đặt lại mật khẩu</SubmitButton>
       <p className="text-center text-sm">
-        <Link href="/login" className="text-muted hover:text-brand-navy">← Quay lại đăng nhập</Link>
+        <Link href="/login" className="text-muted hover:text-accent">← Quay lại đăng nhập</Link>
       </p>
     </form>
   );

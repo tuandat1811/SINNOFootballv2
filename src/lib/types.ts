@@ -24,6 +24,7 @@ export interface Proposal {
   location: string | null;
   note: string | null;
   status: "open" | "chosen" | "closed";
+  round_id: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -120,3 +121,13 @@ export const ROLE_LABEL: Record<Role, string> = {
   captain: "Đội trưởng",
   member: "Thành viên",
 };
+
+export interface VoteRound {
+  id: string;
+  title: string;
+  deadline: string;
+  reminded_2d: boolean;
+  reminded_1d: boolean;
+  created_by: string | null;
+  created_at: string;
+}

@@ -95,3 +95,25 @@ export function hoursAgoISO(hours: number) {
 export function isPast(iso: string, plusMinutes = 0) {
   return new Date(iso).getTime() + plusMinutes * 60_000 < Date.now();
 }
+
+/** "YYYY-MM-DD" theo giờ VN */
+export function vnDateKey(d: Date | string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d));
+}
+
+/** Số ngày lịch (giờ VN) từ hôm nay đến ngày của `iso`: 0 = hôm nay, 1 = ngày mai… */
+export function vnDaysUntil(iso: string, now: Date = new Date()) {
+  const a = Date.parse(vnDateKey(now) + "T00:00:00Z");
+  const b = Date.parse(vnDateKey(iso) + "T00:00:00Z");
+  return Math.round((b - a) / 86400_000);
+}
+
+/** Mô tả thời gian còn lại đến hạn chót */
+export function deadlineLabel(iso: string) {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "Đã hết hạn";
+  const h = Math.floor(ms / 3600_000);
+  if (h < 1) return `Còn ${Math.max(1, Math.floor(ms / 60_000))} phút`;
+  if (h < 24) return `Còn ${h} giờ`;
+  return `Còn ${Math.floor(h / 24)} ngày ${h % 24 ? `${h % 24} giờ` : ""}`.trim();
+}

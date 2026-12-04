@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { LogOut } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { PushToggle } from "@/components/push-toggle";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Button, Card, Field, Input, PageTitle, SectionTitle, Select } from "@/components/ui";
+import { Badge, Button, Card, Columns, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
 import { requireActive } from "@/lib/auth";
 import { POSITIONS, ROLE_LABEL } from "@/lib/types";
 import { logout } from "@/app/(auth)/actions";
@@ -17,6 +18,8 @@ export default async function ProfilePage() {
   return (
     <>
       <PageTitle>Hồ sơ của tôi</PageTitle>
+      <Columns>
+      <Main>
       <Card className="flex flex-col items-center gap-2 pb-5">
         <AvatarUpload userId={me.id} name={me.full_name} url={me.avatar_url} />
         <p className="font-display text-xl font-bold">{me.full_name}</p>
@@ -59,6 +62,14 @@ export default async function ProfilePage() {
         <p className="mt-3 text-xs text-muted">Điểm trình độ do admin đánh giá, dùng để chia đội cân bằng.</p>
       </Card>
 
+      </Main>
+
+      <Side>
+      <SectionTitle>Giao diện</SectionTitle>
+      <Card>
+        <ThemeSwitcher />
+      </Card>
+
       <SectionTitle>Thông báo đẩy</SectionTitle>
       <Card>
         <PushToggle />
@@ -69,6 +80,8 @@ export default async function ProfilePage() {
           <LogOut className="size-4" /> Đăng xuất
         </Button>
       </form>
+      </Side>
+      </Columns>
     </>
   );
 }

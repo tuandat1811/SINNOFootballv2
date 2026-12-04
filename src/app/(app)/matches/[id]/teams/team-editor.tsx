@@ -132,9 +132,9 @@ export function TeamEditor({
               </span>
             </button>
             {selected && sides[selected] !== t && (
-              <p className="bg-white px-3 py-1 text-[11px] text-muted ring-1 ring-line">↑ Chạm tên đội để chuyển sang</p>
+              <p className="bg-surface px-3 py-1 text-[11px] text-muted ring-1 ring-line">↑ Chạm tên đội để chuyển sang</p>
             )}
-            <ul className="min-h-24 space-y-1 rounded-b-2xl bg-white p-1.5 ring-1 ring-line">
+            <ul className="min-h-24 space-y-1 rounded-b-2xl bg-surface p-1.5 ring-1 ring-line">
               {list(t).map((p) => (
                 <PlayerChip key={slotKey(p)} p={p} selected={selected === slotKey(p)} onTap={() => onTap(slotKey(p))} />
               ))}
@@ -146,7 +146,7 @@ export function TeamEditor({
       {pool.length > 0 && (
         <div>
           <p className="mb-1 text-sm font-semibold">Chưa xếp đội ({pool.length})</p>
-          <ul className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1.5 ring-1 ring-line">
+          <ul className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1.5 ring-1 ring-line">
             {pool.map((p) => (
               <PlayerChip key={slotKey(p)} p={p} selected={selected === slotKey(p)} onTap={() => onTap(slotKey(p))} />
             ))}

@@ -114,7 +114,6 @@ export async function updateMatch(_: ActionResult, fd: FormData): Promise<Action
           ...(local ? { starts_at: vnLocalToISO(local) } : {}),
           location: String(fd.get("location") ?? "").trim() || null,
           note: String(fd.get("note") ?? "").trim() || null,
-          duration_minutes: Number(fd.get("duration_minutes") || 90),
         })
         .eq("id", id),
     );

@@ -20,11 +20,11 @@ export async function createProposal(_: ActionResult, fd: FormData): Promise<Act
     if (new Date(starts_at).getTime() < Date.now()) return { error: "Thời gian phải ở tương lai" };
     const row = {
       starts_at,
-      duration_minutes: Number(fd.get("duration_minutes") || 90),
       location: String(fd.get("location") ?? "").trim() || null,
       note: String(fd.get("note") ?? "").trim() || null,
       created_by: me.id,
     };
+    const roundId = String(fd.get("round_id") ?? "") || null;
     const supabase = await createClient();
     const when = formatDateTime(starts_at);
 
@@ -38,7 +38,7 @@ export async function createProposal(_: ActionResult, fd: FormData): Promise<Act
         notify("all-active", { title: "⚽ Lịch đá mới", body: `${when}${row.location ? " · " + row.location : ""}. Xác nhận tham gia nhé!`, url: `/matches/${createdMatchId}` }),
       );
     } else {
-      must(await supabase.from("proposals").insert(row));
+      must(await supabase.from("proposals").insert({ ...row, round_id: roundId }));
       after(() =>
         notify(
           "all-active",
@@ -130,4 +130,58 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
   });
   if (matchId) redirect(`/matches/${matchId}`);
   return res;
+}
+
+export async function createRound(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await requireMod();
+    const title = String(fd.get("title") ?? "").trim();
+    const local = String(fd.get("deadline") ?? "");
+    if (!title) return { error: "Nhập tên đợt vote" };
+    if (!local) return { error: "Chọn hạn chót" };
+    const deadline = vnLocalToISO(local);
+    if (new Date(deadline).getTime() <= Date.now()) return { error: "Hạn chót phải ở tương lai" };
+    const supabase = await createClient();
+    must(await supabase.from("vote_rounds").insert({ title, deadline, created_by: me.id }));
+    after(() =>
+      notify("all-active", {
+        title: `🗳️ Mở vote: ${title}`,
+        body: `Hạn chót ${formatDateTime(deadline)}. Vào chọn khung giờ bạn đá được nhé!`,
+        url: "/schedule",
+      }),
+    );
+    revalidatePath("/schedule");
+    revalidatePath("/");
+    return { ok: true };
+  });
+}
+
+export async function updateRound(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const id = String(fd.get("round_id"));
+    const local = String(fd.get("deadline") ?? "");
+    if (!local) return { error: "Chọn hạn chót" };
+    const deadline = vnLocalToISO(local);
+    const supabase = await createClient();
+    // Đổi hạn chót → cho phép gửi lại nhắc nhở theo hạn mới
+    must(
+      await supabase
+        .from("vote_rounds")
+        .update({ deadline, reminded_2d: false, reminded_1d: false, title: String(fd.get("title") ?? "").trim() || undefined })
+        .eq("id", id),
+    );
+    revalidatePath("/schedule");
+    return { ok: "Đã cập nhật đợt vote" };
+  });
+}
+
+export async function deleteRound(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const supabase = await createClient();
+    must(await supabase.from("vote_rounds").delete().eq("id", String(fd.get("round_id"))));
+    revalidatePath("/schedule");
+    revalidatePath("/");
+  });
 }

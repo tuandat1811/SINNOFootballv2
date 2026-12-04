@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Card, cn, Empty, PageTitle } from "@/components/ui";
+import { Card, cn, Empty, Narrow, PageTitle } from "@/components/ui";
 import { requireActive } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
   const hasUnread = list.some((n) => !n.read_at);
 
   return (
-    <>
+    <Narrow>
       <PageTitle
         action={
           hasUnread && (
@@ -52,6 +52,6 @@ export default async function NotificationsPage() {
           ))}
         </Card>
       )}
-    </>
+    </Narrow>
   );
 }

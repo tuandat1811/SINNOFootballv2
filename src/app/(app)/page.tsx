@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { CalendarPlus, ChevronRight, MapPin, Vote, Wallet } from "lucide-react";
 import { PushToggle } from "@/components/push-toggle";
-import { Badge, buttonClass, Card, Empty, SectionTitle } from "@/components/ui";
+import { Badge, buttonClass, Card, Columns, Empty, Main, SectionTitle, Side } from "@/components/ui";
 import { requireActive } from "@/lib/auth";
-import { formatTime, formatVND, formatWeekdayDate, hoursAgoISO, shortName } from "@/lib/format";
+import { deadlineLabel, formatTime, formatVND, formatWeekdayDate, hoursAgoISO, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { slotKey, TEAM_META } from "@/lib/teams";
 import type { Due, Match } from "@/lib/types";
@@ -13,12 +13,17 @@ export default async function HomePage() {
   const supabase = await createClient();
   const recentIso = hoursAgoISO(2);
 
-  const [{ data: nextData }, { data: myDues }, { count: openProposals }, { data: myVotes }] = await Promise.all([
+  const [{ data: nextData }, { data: myDues }, { count: openProposals }, { data: myVotes }, { data: roundsData }] = await Promise.all([
     supabase.from("matches").select("*").eq("status", "scheduled").gte("starts_at", recentIso).order("starts_at").limit(1),
     supabase.from("dues").select("*").eq("member_id", me.id).neq("status", "paid"),
     supabase.from("proposals").select("id", { count: "exact", head: true }).eq("status", "open").gte("starts_at", new Date().toISOString()),
-    supabase.from("proposal_votes").select("proposal_id").eq("user_id", me.id),
+    supabase.from("proposal_votes").select("proposal_id, proposals(round_id)").eq("user_id", me.id),
+    supabase.from("vote_rounds").select("id, title, deadline").gt("deadline", new Date().toISOString()).order("deadline"),
   ]);
+  const votedRounds = new Set(
+    (myVotes ?? []).map((v) => (v.proposals as unknown as { round_id: string | null } | null)?.round_id).filter(Boolean),
+  );
+  const pendingRound = (roundsData ?? []).find((r) => !votedRounds.has(r.id));
   const next = (nextData?.[0] ?? null) as Match | null;
   const dues = (myDues ?? []) as Due[];
   const owe = dues.filter((d) => d.status === "unpaid").reduce((s, d) => s + d.amount, 0);
@@ -47,6 +52,8 @@ export default async function HomePage() {
         <PushToggle compact />
       </div>
 
+      <Columns>
+      <Main>
       <SectionTitle>Buổi đá tiếp theo</SectionTitle>
       {next ? (
         <Link href={`/matches/${next.id}`} className="block">
@@ -78,15 +85,22 @@ export default async function HomePage() {
       ) : (
         <Empty>Chưa có lịch đá nào được chốt.</Empty>
       )}
+      </Main>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <Side>
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:mt-6">
         <Link href="/schedule">
-          <Card className="h-full hover:ring-brand-navy/30">
-            <Vote className="size-6 text-brand-navy" />
+          <Card className="h-full hover:ring-accent/30">
+            <Vote className="size-6 text-accent" />
             <p className="mt-2 font-semibold">Vote lịch</p>
             <p className="text-sm text-muted">
               {openProposals ?? 0} khung giờ{myVotes?.length ? ` · bạn đã vote ${myVotes.length}` : ""}
             </p>
+            {pendingRound && (
+              <p className="mt-1 text-xs font-semibold text-brand-red">
+                Bạn chưa vote · {deadlineLabel(pendingRound.deadline).toLowerCase()}
+              </p>
+            )}
           </Card>
         </Link>
         <Link href="/fund">
@@ -116,6 +130,8 @@ export default async function HomePage() {
       <Link href="/schedule#de-xuat" className={buttonClass("secondary") + " mt-6 w-full"}>
         <CalendarPlus className="size-4" /> Đề xuất lịch đá mới
       </Link>
+      </Side>
+      </Columns>
     </>
   );
 }

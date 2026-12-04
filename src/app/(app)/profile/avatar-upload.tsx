@@ -52,7 +52,7 @@ export function AvatarUpload({ userId, name, url }: { userId: string; name: stri
     <div className="flex flex-col items-center">
       <button type="button" onClick={() => input.current?.click()} className="relative" aria-label="Đổi ảnh đại diện">
         <Avatar name={name} url={preview} size={88} />
-        <span className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-brand-red text-white ring-2 ring-white">
+        <span className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-brand-red text-white ring-2 ring-surface">
           {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Camera className="size-4" />}
         </span>
       </button>

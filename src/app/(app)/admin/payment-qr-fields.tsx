@@ -132,7 +132,7 @@ export function PaymentQrFields({ userId, initial }: Props) {
               type="button"
               aria-label="Bỏ ảnh QR"
               onClick={() => setQrUrl("")}
-              className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-white text-muted shadow ring-1 ring-line"
+              className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-surface text-muted shadow ring-1 ring-line"
             >
               <X className="size-4" />
             </button>

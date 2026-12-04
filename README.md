@@ -1,6 +1,6 @@
 # SINNOFootball
 
-Web quản lý đội bóng CLB **SINNO – SoICT Innovation Club**. Giao diện ưu tiên điện thoại và cài được lên màn hình chính như một app (PWA).
+Web quản lý đội bóng CLB **SINNO – SoICT Innovation Club**. Giao diện responsive (điện thoại, tablet, máy tính), có chế độ sáng/tối, và cài được lên màn hình chính như một app (PWA).
 
 **Tính năng**
 
@@ -9,11 +9,11 @@ Web quản lý đội bóng CLB **SINNO – SoICT Innovation Club**. Giao diện
 | Đăng nhập / đăng ký | Email + mật khẩu, quên mật khẩu. Người mới phải chờ **admin duyệt**. Tài khoản đăng ký đầu tiên tự động là **Admin**. |
 | Phân quyền | **Admin** có toàn quyền. **Đội trưởng** do admin chỉ định, được chốt lịch, thêm khách và chia đội. **Thành viên** dùng các tính năng cơ bản. |
 | Profile | Ảnh đại diện, biệt danh, SĐT, vị trí (GK/DF/MF/FW), số áo. Điểm trình độ 1–10 do admin chấm và chỉ admin/đội trưởng thấy. |
-| Lịch đá | Ai cũng đề xuất được khung giờ, mọi người vote. Admin/đội trưởng chốt một khung để tạo buổi đá, người đã vote khung đó mặc định là "tham gia". Thành viên xác nhận Tham gia / Vắng. |
+| Lịch đá | Admin/đội trưởng mở **đợt vote có hạn chót**; hết hạn thì khoá vote. Ai cũng đề xuất được khung giờ, mọi người vote. Admin/đội trưởng chốt một khung để tạo buổi đá, người đã vote khung đó mặc định là "tham gia". Thành viên xác nhận Tham gia / Vắng. |
 | Khách vãng lai (đá lẻ) | Admin/đội trưởng thêm tên khách vào buổi đá. Phí khách **không cố định**: chốt riêng cho từng buổi sau khi đá xong (có gợi ý = chi phí buổi ÷ số người). Phí tính cho người mời, hoặc khách tự trả. |
 | Chia đội | Sân 7, 2 đội (Đỏ / Vàng). Hệ thống tự chia cân bằng theo điểm trình độ và chia đều thủ môn, sau đó chạm để đổi người, rồi chốt và gửi thông báo. |
 | Quỹ | Thành viên chính thức đóng quỹ tháng, khách đóng theo buổi, có thêm các khoản thu khác và ghi khoản chi. Admin chỉ cần **dán ảnh mã QR ngân hàng** vào trang cài đặt, web tự đọc ra ngân hàng và số tài khoản. Thanh toán bằng **mã VietQR** điền sẵn số tiền và nội dung, sau đó thành viên bấm "Đã chuyển" và admin xác nhận. Ai cũng xem được số dư và lịch sử thu chi. |
-| Thông báo | Chuông thông báo trong web và **push notification** đến điện thoại. Cron chạy mỗi ngày: tạo quỹ ngày 1 hằng tháng, nhắc người chưa xác nhận trước buổi đá, nhắc nợ vào thứ Hai. |
+| Thông báo | Chuông thông báo trong web và **push notification** đến điện thoại. Cron chạy mỗi ngày lúc 8h: tạo quỹ ngày 1 hằng tháng, **nhắc người chưa vote 2 ngày và 1 ngày trước hạn chót**, nhắc người chưa xác nhận trước buổi đá, nhắc nợ vào thứ Hai. |
 
 **Công nghệ:** Next.js 16 (App Router, Server Actions), Supabase (Postgres, Auth, Storage, RLS), Tailwind CSS 4, Web Push, triển khai trên Vercel.
 
@@ -24,7 +24,7 @@ Web quản lý đội bóng CLB **SINNO – SoICT Innovation Club**. Giao diện
 ### 1. Tạo project Supabase (miễn phí)
 
 1. Vào https://supabase.com, đăng nhập rồi bấm **New project**. Region nên chọn **Southeast Asia (Singapore)**.
-2. Mở **SQL Editor → New query**, dán toàn bộ nội dung file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) rồi bấm **Run**. Sau đó làm tương tự, lần lượt với [`0002_grants.sql`](supabase/migrations/0002_grants.sql) (cấp quyền cho API) và [`0003_guest_fee_after_match_and_qr.sql`](supabase/migrations/0003_guest_fee_after_match_and_qr.sql).
+2. Mở **SQL Editor → New query**, dán toàn bộ nội dung file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) rồi bấm **Run**. Sau đó làm tương tự, lần lượt với [`0002_grants.sql`](supabase/migrations/0002_grants.sql) (cấp quyền cho API) [`0003_guest_fee_after_match_and_qr.sql`](supabase/migrations/0003_guest_fee_after_match_and_qr.sql) và [`0004_vote_rounds.sql`](supabase/migrations/0004_vote_rounds.sql).
 3. Vào **Authentication → Sign In / Providers → Email**:
    - Nên **tắt "Confirm email"**, vì admin đã phải duyệt từng người. Gói miễn phí của Supabase chỉ gửi được vài email mỗi giờ.
    - Nếu vẫn bật, hãy cấu hình SMTP riêng ở *Authentication → Emails → SMTP Settings*.

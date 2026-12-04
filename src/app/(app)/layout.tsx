@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bell, ShieldCheck } from "lucide-react";
-import { BottomNav } from "@/components/bottom-nav";
+import { BottomNav, TopNav } from "@/components/bottom-nav";
 import { Logo } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -16,22 +16,23 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-4 px-4 md:h-16 md:max-w-5xl md:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
             <Logo size={30} />
-            <span className="font-display text-lg font-bold tracking-tight">
+            <span className="font-display text-lg font-bold tracking-tight md:hidden lg:inline">
               <span className="text-brand-red">SINNO</span>
-              <span className="text-brand-navy">Football</span>
+              <span className="text-accent">Football</span>
             </span>
           </Link>
+          <TopNav />
           <div className="flex items-center gap-1">
             {isAdmin(me) && (
-              <Link href="/admin" aria-label="Quản trị" className="rounded-full p-2 text-brand-navy hover:bg-canvas">
+              <Link href="/admin" aria-label="Quản trị" className="rounded-full p-2 text-accent hover:bg-canvas">
                 <ShieldCheck className="size-5.5" />
               </Link>
             )}
-            <Link href="/notifications" aria-label="Thông báo" className="relative rounded-full p-2 text-brand-navy hover:bg-canvas">
+            <Link href="/notifications" aria-label="Thông báo" className="relative rounded-full p-2 text-accent hover:bg-canvas">
               <Bell className="size-5.5" />
               {!!count && (
                 <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-red px-1 text-[10px] font-bold text-white">
@@ -42,7 +43,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-lg px-4 pb-28 pt-4">{children}</main>
+      <main className="mx-auto max-w-lg px-4 pb-28 pt-4 md:max-w-5xl md:px-6 md:pb-12 md:pt-8">{children}</main>
       <BottomNav />
     </div>
   );

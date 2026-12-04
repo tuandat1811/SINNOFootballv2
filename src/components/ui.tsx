@@ -13,10 +13,10 @@ export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "m
     "inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
     size === "md" ? "h-11 px-4 text-[15px]" : "h-9 px-3 text-sm",
     variant === "primary" && "bg-brand-red text-white hover:bg-brand-red-dark",
-    variant === "navy" && "bg-brand-navy text-white hover:bg-brand-ink",
-    variant === "secondary" && "bg-white text-brand-ink ring-1 ring-line hover:bg-canvas",
-    variant === "ghost" && "text-brand-navy hover:bg-canvas",
-    variant === "danger" && "bg-white text-brand-red ring-1 ring-brand-red/30 hover:bg-brand-red/5",
+    variant === "navy" && "bg-brand-navy text-white hover:bg-brand-navy-dark",
+    variant === "secondary" && "bg-surface text-fg ring-1 ring-line hover:bg-canvas",
+    variant === "ghost" && "text-accent hover:bg-canvas",
+    variant === "danger" && "bg-surface text-brand-red ring-1 ring-brand-red/30 hover:bg-brand-red/5",
   );
 
 export function Button({
@@ -35,15 +35,15 @@ export function Card({ className, ...props }: ComponentProps<"div">) {
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex items-end justify-between gap-3">
-      <h1 className="font-display text-2xl font-bold tracking-tight text-brand-ink">{children}</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight text-fg">{children}</h1>
       {action}
     </div>
   );
 }
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="mb-2 mt-6 flex items-center justify-between">
+    <div id={id} className="mb-2 mt-6 flex scroll-mt-20 items-center justify-between">
       <h2 className="font-display text-sm font-bold uppercase tracking-wider text-muted">{children}</h2>
       {action}
     </div>
@@ -56,10 +56,10 @@ export function Badge({ tone = "gray", children }: { tone?: "gray" | "red" | "ye
       className={cn(
         "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold",
         tone === "gray" && "bg-canvas text-muted",
-        tone === "red" && "bg-brand-red/10 text-brand-red",
-        tone === "yellow" && "bg-brand-yellow/40 text-brand-ink",
-        tone === "navy" && "bg-brand-navy/10 text-brand-navy",
-        tone === "green" && "bg-emerald-50 text-emerald-700",
+        tone === "red" && "bg-brand-red/10 text-brand-red dark:bg-brand-red/20 dark:text-red-300",
+        tone === "yellow" && "bg-brand-yellow/40 text-brand-ink dark:bg-brand-yellow/15 dark:text-brand-yellow",
+        tone === "navy" && "bg-accent/10 text-accent",
+        tone === "green" && "bg-success-soft text-success",
       )}
     >
       {children}
@@ -75,14 +75,14 @@ export function Avatar({ name, url, size = 40 }: { name: string; url?: string | 
         alt={name}
         width={size}
         height={size}
-        className="shrink-0 rounded-full object-cover ring-2 ring-white"
+        className="shrink-0 rounded-full object-cover ring-2 ring-surface"
         style={{ width: size, height: size }}
       />
     );
   }
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-navy font-display font-bold text-white ring-2 ring-white"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-navy font-display font-bold text-white ring-2 ring-surface"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {initials(name)}
@@ -93,7 +93,7 @@ export function Avatar({ name, url, size = 40 }: { name: string; url?: string | 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-brand-ink">{label}</span>
+      <span className="mb-1 block text-sm font-medium text-fg">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
@@ -101,7 +101,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 export const inputClass =
-  "block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-brand-ink ring-1 ring-line placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-navy";
+  "block w-full rounded-xl border-0 bg-surface px-3 py-2.5 text-fg ring-1 ring-line placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-accent";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cn(inputClass, props.className)} />;
@@ -116,7 +116,7 @@ export function Textarea(props: ComponentProps<"textarea">) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-line bg-white/50 px-4 py-6 text-center text-sm text-muted">{children}</p>;
+  return <p className="rounded-2xl border border-dashed border-line bg-surface/50 px-4 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
 export function Alert({ tone = "red", children }: { tone?: "red" | "green" | "yellow"; children: ReactNode }) {
@@ -124,9 +124,9 @@ export function Alert({ tone = "red", children }: { tone?: "red" | "green" | "ye
     <div
       className={cn(
         "rounded-xl px-3 py-2 text-sm",
-        tone === "red" && "bg-brand-red/10 text-brand-red",
-        tone === "green" && "bg-emerald-50 text-emerald-700",
-        tone === "yellow" && "bg-brand-yellow/30 text-brand-ink",
+        tone === "red" && "bg-brand-red/10 text-brand-red dark:bg-brand-red/20 dark:text-red-300",
+        tone === "green" && "bg-success-soft text-success",
+        tone === "yellow" && "bg-brand-yellow/30 text-brand-ink dark:bg-brand-yellow/10 dark:text-brand-yellow",
       )}
     >
       {children}
@@ -145,4 +145,29 @@ export function PositionBadge({ position }: { position: string | null }) {
 
 export function Logo({ size = 36 }: { size?: number }) {
   return <Image src="/brand/logo-mark.png" alt="SINNO" width={size} height={size} priority />;
+}
+
+/**
+ * Bố cục 2 cột từ màn hình lớn (≥1024px): <Columns><Main>…</Main><Side>…</Side></Columns>.
+ * Điện thoại/tablet: xếp dọc, cột phụ nằm dưới.
+ */
+export function Columns({ children, even = false }: { children: ReactNode; even?: boolean }) {
+  return (
+    <div className={cn("lg:grid lg:items-start lg:gap-8", even ? "lg:grid-cols-2" : "lg:grid-cols-[minmax(0,1fr)_24rem]")}>
+      {children}
+    </div>
+  );
+}
+
+export function Main({ children }: { children: ReactNode }) {
+  return <div className="min-w-0 lg:[&>*:first-child]:mt-0">{children}</div>;
+}
+
+export function Side({ children }: { children: ReactNode }) {
+  return <aside className="min-w-0 lg:[&>*:first-child]:mt-0">{children}</aside>;
+}
+
+/** Giới hạn bề rộng cho trang đọc/biểu mẫu đơn giản */
+export function Narrow({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-xl">{children}</div>;
 }

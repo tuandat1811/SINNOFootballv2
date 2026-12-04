@@ -20,7 +20,7 @@ export default async function MembersPage() {
   return (
     <>
       <PageTitle action={<Badge tone="navy">{members.length} người</Badge>}>Thành viên</PageTitle>
-      <div className="space-y-5">
+      <div className="grid items-start gap-5 md:grid-cols-2">
         {groups.map((g) => (
           <section key={g.label}>
             <h2 className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-muted">
@@ -42,7 +42,7 @@ export default async function MembersPage() {
                     </div>
                   </div>
                   {m.shirt_number != null && (
-                    <span className="font-display text-2xl font-bold text-brand-navy/30">#{m.shirt_number}</span>
+                    <span className="font-display text-2xl font-bold text-accent/30">#{m.shirt_number}</span>
                   )}
                   {isMod(me) && <Badge tone="yellow">{m.skill}</Badge>}
                 </Link>

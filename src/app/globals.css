@@ -1,17 +1,54 @@
 @import "tailwindcss";
 
+/* Chế độ tối bật bằng class .dark trên <html> (theo máy hoặc người dùng chọn) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Màu thương hiệu – cố định ở cả 2 chế độ */
 @theme {
   --color-brand-red: #ee383a;
   --color-brand-red-dark: #d42528;
   --color-brand-yellow: #fadb4b;
   --color-brand-navy: #3d496c;
-  --color-brand-ink: #1f2740;
-  --color-surface: #ffffff;
-  --color-canvas: #f5f6f9;
-  --color-line: #e3e6ee;
-  --color-muted: #6b7390;
+  --color-brand-navy-dark: #2c3653;
+  --color-brand-ink: #1f2740; /* chữ tối trên nền vàng */
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-display: var(--font-heading), var(--font-body), sans-serif;
+}
+
+/* Màu theo ngữ cảnh – đổi theo sáng/tối */
+@theme inline {
+  --color-fg: var(--fg);
+  --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+}
+
+:root {
+  --fg: #1f2740;
+  --surface: #ffffff;
+  --canvas: #f5f6f9;
+  --line: #e3e6ee;
+  --muted: #6b7390;
+  --accent: #3d496c;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  color-scheme: light;
+}
+
+.dark {
+  --fg: #e7eaf3;
+  --surface: #171c2b;
+  --canvas: #0e121d;
+  --line: #2a3147;
+  --muted: #98a1bd;
+  --accent: #aab7e4;
+  --success: #34d399;
+  --success-soft: rgb(16 185 129 / 0.15);
+  color-scheme: dark;
 }
 
 html {
@@ -19,15 +56,8 @@ html {
 }
 
 body {
-  background: var(--color-canvas);
-  color: var(--color-brand-ink);
-}
-
-/* Hoạ tiết tangram nhỏ dùng làm điểm nhấn */
-.tangram-corner {
-  background:
-    linear-gradient(135deg, var(--color-brand-yellow) 0 50%, transparent 50%) top left / 28px 28px no-repeat,
-    linear-gradient(45deg, var(--color-brand-red) 0 50%, transparent 50%) 28px 0 / 18px 18px no-repeat;
+  background: var(--canvas);
+  color: var(--fg);
 }
 
 .safe-bottom {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Avatar, Badge, Card, Empty, Field, Input, PageTitle, SectionTitle } from "@/components/ui";
+import { Avatar, Badge, Card, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Side } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -33,6 +33,8 @@ export default async function AdminPage() {
     <>
       <PageTitle>Quản trị</PageTitle>
 
+      <Columns>
+      <Main>
       <SectionTitle action={pending.length > 0 && <Badge tone="red">{pending.length}</Badge>}>Chờ duyệt</SectionTitle>
       {pending.length === 0 ? (
         <Empty>Không có ai đang chờ duyệt.</Empty>
@@ -86,6 +88,9 @@ export default async function AdminPage() {
         ))}
       </Card>
 
+      </Main>
+
+      <Side>
       <SectionTitle>Cài đặt quỹ &amp; chuyển khoản</SectionTitle>
       <Card>
         <ActionForm action={updateSettings} className="space-y-3">
@@ -96,6 +101,8 @@ export default async function AdminPage() {
           <SubmitButton className="w-full">Lưu cài đặt</SubmitButton>
         </ActionForm>
       </Card>
+      </Side>
+      </Columns>
     </>
   );
 }
