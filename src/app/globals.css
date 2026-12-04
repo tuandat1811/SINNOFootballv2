@@ -1,26 +1,39 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-brand-red: #ee383a;
+  --color-brand-red-dark: #d42528;
+  --color-brand-yellow: #fadb4b;
+  --color-brand-navy: #3d496c;
+  --color-brand-ink: #1f2740;
+  --color-surface: #ffffff;
+  --color-canvas: #f5f6f9;
+  --color-line: #e3e6ee;
+  --color-muted: #6b7390;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-brand-ink);
+}
+
+/* Hoạ tiết tangram nhỏ dùng làm điểm nhấn */
+.tangram-corner {
+  background:
+    linear-gradient(135deg, var(--color-brand-yellow) 0 50%, transparent 50%) top left / 28px 28px no-repeat,
+    linear-gradient(45deg, var(--color-brand-red) 0 50%, transparent 50%) 28px 0 / 18px 18px no-repeat;
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+input, select, textarea {
+  font-size: 16px; /* tránh iOS tự zoom */
 }

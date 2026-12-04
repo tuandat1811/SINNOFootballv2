@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SINNOFootball
 
-## Getting Started
+Web quản lý đội bóng CLB **SINNO – SoICT Innovation Club**. Giao diện ưu tiên điện thoại và cài được lên màn hình chính như một app (PWA).
 
-First, run the development server:
+**Tính năng**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+| Mục | Nội dung |
+|---|---|
+| Đăng nhập / đăng ký | Email + mật khẩu, quên mật khẩu. Người mới phải chờ **admin duyệt**. Tài khoản đăng ký đầu tiên tự động là **Admin**. |
+| Phân quyền | **Admin** có toàn quyền. **Đội trưởng** do admin chỉ định, được chốt lịch, thêm khách và chia đội. **Thành viên** dùng các tính năng cơ bản. |
+| Profile | Ảnh đại diện, biệt danh, SĐT, vị trí (GK/DF/MF/FW), số áo. Điểm trình độ 1–10 do admin chấm và chỉ admin/đội trưởng thấy. |
+| Lịch đá | Ai cũng đề xuất được khung giờ, mọi người vote. Admin/đội trưởng chốt một khung để tạo buổi đá, người đã vote khung đó mặc định là "tham gia". Thành viên xác nhận Tham gia / Vắng. |
+| Khách vãng lai (đá lẻ) | Admin/đội trưởng thêm tên khách vào buổi đá. Phí khách **không cố định**: chốt riêng cho từng buổi sau khi đá xong (có gợi ý = chi phí buổi ÷ số người). Phí tính cho người mời, hoặc khách tự trả. |
+| Chia đội | Sân 7, 2 đội (Đỏ / Vàng). Hệ thống tự chia cân bằng theo điểm trình độ và chia đều thủ môn, sau đó chạm để đổi người, rồi chốt và gửi thông báo. |
+| Quỹ | Thành viên chính thức đóng quỹ tháng, khách đóng theo buổi, có thêm các khoản thu khác và ghi khoản chi. Admin chỉ cần **dán ảnh mã QR ngân hàng** vào trang cài đặt, web tự đọc ra ngân hàng và số tài khoản. Thanh toán bằng **mã VietQR** điền sẵn số tiền và nội dung, sau đó thành viên bấm "Đã chuyển" và admin xác nhận. Ai cũng xem được số dư và lịch sử thu chi. |
+| Thông báo | Chuông thông báo trong web và **push notification** đến điện thoại. Cron chạy mỗi ngày: tạo quỹ ngày 1 hằng tháng, nhắc người chưa xác nhận trước buổi đá, nhắc nợ vào thứ Hai. |
+
+**Công nghệ:** Next.js 16 (App Router, Server Actions), Supabase (Postgres, Auth, Storage, RLS), Tailwind CSS 4, Web Push, triển khai trên Vercel.
+
+---
+
+## Cài đặt
+
+### 1. Tạo project Supabase (miễn phí)
+
+1. Vào https://supabase.com, đăng nhập rồi bấm **New project**. Region nên chọn **Southeast Asia (Singapore)**.
+2. Mở **SQL Editor → New query**, dán toàn bộ nội dung file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) rồi bấm **Run**. Sau đó làm tương tự, lần lượt với [`0002_grants.sql`](supabase/migrations/0002_grants.sql) (cấp quyền cho API) và [`0003_guest_fee_after_match_and_qr.sql`](supabase/migrations/0003_guest_fee_after_match_and_qr.sql).
+3. Vào **Authentication → Sign In / Providers → Email**:
+   - Nên **tắt "Confirm email"**, vì admin đã phải duyệt từng người. Gói miễn phí của Supabase chỉ gửi được vài email mỗi giờ.
+   - Nếu vẫn bật, hãy cấu hình SMTP riêng ở *Authentication → Emails → SMTP Settings*.
+4. Vào **Authentication → URL Configuration**:
+   - **Site URL**: `http://localhost:3000` khi chạy thử, hoặc domain Vercel khi đã deploy.
+   - **Redirect URLs**: thêm `http://localhost:3000/**` và `https://<domain-vercel>/**`.
+5. Vào **Project Settings → API Keys** và lấy 3 giá trị: Project URL, *Publishable key* và *Secret key*.
+
+### 2. Chạy trên máy
+
+Mở file `.env.local` (đã có sẵn VAPID key và CRON_SECRET) rồi điền 3 giá trị Supabase vừa lấy:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```powershell
+npm install
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Mở http://localhost:3000 và **đăng ký tài khoản đầu tiên**: tài khoản này sẽ là Admin.
 
-## Learn More
+### 3. Cài đặt ban đầu trong web (Admin)
 
-To learn more about Next.js, take a look at the following resources:
+Bấm biểu tượng 🛡️ trên header để vào trang **Quản trị**, rồi:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Nhập **quỹ tháng**.
+- **Dán ảnh mã QR ngân hàng** (Ctrl+V, kéo thả hoặc Chọn ảnh): ngân hàng và số tài khoản được tự điền. Nhập thêm **tên chủ tài khoản** rồi Lưu.
+- Duyệt thành viên mới, chấm điểm trình độ, chỉ định đội trưởng.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 4. Deploy lên Vercel
 
-## Deploy on Vercel
+1. Đẩy code lên GitHub, rồi trên Vercel chọn **Add New → Project** và import repo.
+2. Ở **Environment Variables**, thêm toàn bộ biến trong `.env.local`. Riêng `NEXT_PUBLIC_SITE_URL` đổi thành domain Vercel, ví dụ `https://sinnofootball.vercel.app`.
+3. Bấm Deploy. Cron hằng ngày đã khai báo sẵn trong `vercel.json` (8h sáng giờ VN) và Vercel tự gửi `CRON_SECRET`.
+4. Cập nhật **Site URL** và **Redirect URLs** trong Supabase sang domain Vercel.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+> **Thông báo trên iPhone:** iOS chỉ cho nhận push khi web đã được thêm vào màn hình chính (Safari → Chia sẻ → *Thêm vào MH chính*, iOS 16.4 trở lên). Trong web đã có hướng dẫn cho người dùng iPhone. Android/Chrome nhận được ngay.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Cấu trúc
+
+```
+supabase/migrations/0001_init.sql   Schema, RLS, hàm nghiệp vụ
+src/proxy.ts                        Làm mới session, chặn trang khi chưa đăng nhập
+src/lib/                            Supabase client, auth, notify (push), chia đội, định dạng
+src/app/(auth)/                     Đăng nhập, đăng ký, quên mật khẩu, chờ duyệt
+src/app/(app)/                      Trang chủ, lịch đá, buổi đá, chia đội, quỹ, thành viên, hồ sơ, quản trị
+src/app/api/cron/daily/             Cron hằng ngày
+public/sw.js                        Service worker nhận push
+```

@@ -1,0 +1,148 @@
+import type { ComponentProps, ReactNode } from "react";
+import Image from "next/image";
+import { initials } from "@/lib/format";
+
+export function cn(...c: (string | false | null | undefined)[]) {
+  return c.filter(Boolean).join(" ");
+}
+
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "navy";
+
+export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
+  cn(
+    "inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
+    size === "md" ? "h-11 px-4 text-[15px]" : "h-9 px-3 text-sm",
+    variant === "primary" && "bg-brand-red text-white hover:bg-brand-red-dark",
+    variant === "navy" && "bg-brand-navy text-white hover:bg-brand-ink",
+    variant === "secondary" && "bg-white text-brand-ink ring-1 ring-line hover:bg-canvas",
+    variant === "ghost" && "text-brand-navy hover:bg-canvas",
+    variant === "danger" && "bg-white text-brand-red ring-1 ring-brand-red/30 hover:bg-brand-red/5",
+  );
+
+export function Button({
+  variant,
+  size,
+  className,
+  ...props
+}: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" }) {
+  return <button className={cn(buttonClass(variant, size), className)} {...props} />;
+}
+
+export function Card({ className, ...props }: ComponentProps<"div">) {
+  return <div className={cn("rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line", className)} {...props} />;
+}
+
+export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-4 flex items-end justify-between gap-3">
+      <h1 className="font-display text-2xl font-bold tracking-tight text-brand-ink">{children}</h1>
+      {action}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-2 mt-6 flex items-center justify-between">
+      <h2 className="font-display text-sm font-bold uppercase tracking-wider text-muted">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function Badge({ tone = "gray", children }: { tone?: "gray" | "red" | "yellow" | "navy" | "green"; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold",
+        tone === "gray" && "bg-canvas text-muted",
+        tone === "red" && "bg-brand-red/10 text-brand-red",
+        tone === "yellow" && "bg-brand-yellow/40 text-brand-ink",
+        tone === "navy" && "bg-brand-navy/10 text-brand-navy",
+        tone === "green" && "bg-emerald-50 text-emerald-700",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Avatar({ name, url, size = 40 }: { name: string; url?: string | null; size?: number }) {
+  if (url) {
+    return (
+      <Image
+        src={url}
+        alt={name}
+        width={size}
+        height={size}
+        className="shrink-0 rounded-full object-cover ring-2 ring-white"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-navy font-display font-bold text-white ring-2 ring-white"
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-brand-ink">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+export const inputClass =
+  "block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-brand-ink ring-1 ring-line placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-navy";
+
+export function Input(props: ComponentProps<"input">) {
+  return <input {...props} className={cn(inputClass, props.className)} />;
+}
+
+export function Select(props: ComponentProps<"select">) {
+  return <select {...props} className={cn(inputClass, "appearance-auto", props.className)} />;
+}
+
+export function Textarea(props: ComponentProps<"textarea">) {
+  return <textarea rows={3} {...props} className={cn(inputClass, props.className)} />;
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl border border-dashed border-line bg-white/50 px-4 py-6 text-center text-sm text-muted">{children}</p>;
+}
+
+export function Alert({ tone = "red", children }: { tone?: "red" | "green" | "yellow"; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl px-3 py-2 text-sm",
+        tone === "red" && "bg-brand-red/10 text-brand-red",
+        tone === "green" && "bg-emerald-50 text-emerald-700",
+        tone === "yellow" && "bg-brand-yellow/30 text-brand-ink",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function PositionBadge({ position }: { position: string | null }) {
+  if (!position) return null;
+  return (
+    <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-md bg-brand-navy px-1 font-display text-[11px] font-bold text-white">
+      {position}
+    </span>
+  );
+}
+
+export function Logo({ size = 36 }: { size?: number }) {
+  return <Image src="/brand/logo-mark.png" alt="SINNO" width={size} height={size} priority />;
+}

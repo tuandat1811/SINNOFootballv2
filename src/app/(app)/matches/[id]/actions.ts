@@ -1,0 +1,178 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { requireActive, requireMod } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { notify } from "@/lib/notify";
+import { must, safe } from "@/lib/safe-action";
+import { formatDateTime, formatVND, vnLocalToISO } from "@/lib/format";
+import type { ActionResult } from "@/lib/action-result";
+import type { Teams } from "@/lib/types";
+
+const refresh = (id: string) => {
+  revalidatePath(`/matches/${id}`);
+  revalidatePath("/schedule");
+  revalidatePath("/");
+};
+
+export async function setAttendance(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await requireActive();
+    const match_id = String(fd.get("match_id"));
+    const status = fd.get("status") === "yes" ? "yes" : "no";
+    const supabase = await createClient();
+    const { data: m } = await supabase.from("matches").select("teams_locked, status").eq("id", match_id).single();
+    if (m?.status === "cancelled") return { error: "Buổi đá đã bị huỷ" };
+    must(
+      await supabase
+        .from("match_attendance")
+        .upsert({ match_id, user_id: me.id, status, updated_at: new Date().toISOString() }),
+    );
+    if (m?.teams_locked && status === "no") {
+      after(() =>
+        notify("mods", { title: "Có người báo vắng sau khi chốt đội", body: `${me.full_name} báo không tham gia.`, url: `/matches/${match_id}` }),
+      );
+    }
+    refresh(match_id);
+  });
+}
+
+export async function addGuest(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const match_id = String(fd.get("match_id"));
+    const name = String(fd.get("name") ?? "").trim();
+    if (!name) return { error: "Nhập tên khách" };
+    const supabase = await createClient();
+    must(
+      await supabase.rpc("add_match_guest", {
+        p_match_id: match_id,
+        p_name: name,
+        p_invited_by: String(fd.get("invited_by") ?? "") || null,
+        p_position: String(fd.get("position") ?? ""),
+        p_skill: Number(fd.get("skill") || 5),
+      }),
+    );
+    refresh(match_id);
+    revalidatePath("/fund");
+    return { ok: true };
+  });
+}
+
+export async function removeGuest(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const supabase = await createClient();
+    must(await supabase.rpc("remove_match_guest", { p_guest_id: String(fd.get("guest_id")) }));
+    refresh(String(fd.get("match_id")));
+    revalidatePath("/fund");
+  });
+}
+
+/** Chốt (hoặc sửa) phí khách/đá lẻ của buổi – thường làm sau khi đá xong. */
+export async function setGuestFee(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const match_id = String(fd.get("match_id"));
+    const amount = Math.round(Number(fd.get("amount")));
+    if (!Number.isFinite(amount) || amount < 0) return { error: "Số tiền không hợp lệ" };
+    const supabase = await createClient();
+    must(await supabase.rpc("set_guest_fees", { p_match_id: match_id, p_amount: amount }));
+
+    if (amount > 0) {
+      const { data: rows } = await supabase
+        .from("dues")
+        .select("member_id")
+        .eq("match_id", match_id)
+        .eq("kind", "guest")
+        .eq("status", "unpaid")
+        .not("member_id", "is", null);
+      const ids = (rows ?? []).map((r) => r.member_id as string);
+      if (ids.length) {
+        after(() =>
+          notify(ids, { title: "💰 Phí khách đã được chốt", body: `Phí cho khách bạn mời: ${formatVND(amount)}/người.`, url: "/fund" }),
+        );
+      }
+    }
+    refresh(match_id);
+    revalidatePath("/fund");
+    return { ok: amount > 0 ? `Đã chốt phí khách ${formatVND(amount)}/người` : "Đã đặt buổi này miễn phí cho khách" };
+  });
+}
+
+export async function updateMatch(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const id = String(fd.get("match_id"));
+    const local = String(fd.get("starts_at") ?? "");
+    const supabase = await createClient();
+    must(
+      await supabase
+        .from("matches")
+        .update({
+          ...(local ? { starts_at: vnLocalToISO(local) } : {}),
+          location: String(fd.get("location") ?? "").trim() || null,
+          note: String(fd.get("note") ?? "").trim() || null,
+          duration_minutes: Number(fd.get("duration_minutes") || 90),
+        })
+        .eq("id", id),
+    );
+    if (fd.get("notify") === "on") {
+      const { data: m } = await supabase.from("matches").select("starts_at, location").eq("id", id).single();
+      if (m) {
+        after(() =>
+          notify("all-active", { title: "📝 Lịch đá thay đổi", body: `${formatDateTime(m.starts_at)}${m.location ? " · " + m.location : ""}`, url: `/matches/${id}` }),
+        );
+      }
+    }
+    refresh(id);
+    return { ok: "Đã cập nhật buổi đá" };
+  });
+}
+
+export async function setMatchStatus(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const id = String(fd.get("match_id"));
+    const status = fd.get("status") === "cancelled" ? "cancelled" : "scheduled";
+    const supabase = await createClient();
+    const { data: m } = must(await supabase.from("matches").update({ status }).eq("id", id).select("starts_at").single());
+    if (status === "cancelled" && m) {
+      after(() => notify("all-active", { title: "❌ Huỷ buổi đá", body: `Buổi ${formatDateTime(m.starts_at)} đã bị huỷ.`, url: `/matches/${id}` }));
+    }
+    refresh(id);
+  });
+}
+
+export async function deleteMatch(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const res = await safe(async () => {
+    await requireMod();
+    const supabase = await createClient();
+    const id = String(fd.get("match_id"));
+    // xoá các khoản phí khách chưa thu của buổi này
+    await supabase.from("dues").delete().eq("match_id", id).eq("kind", "guest").neq("status", "paid");
+    must(await supabase.from("matches").delete().eq("id", id));
+    revalidatePath("/schedule");
+    revalidatePath("/");
+  });
+  if (!res?.error) redirect("/schedule");
+  return res;
+}
+
+export async function saveTeams(matchId: string, teams: Teams, lock: boolean): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const supabase = await createClient();
+    const { data: m } = must(
+      await supabase.from("matches").update({ teams, teams_locked: lock }).eq("id", matchId).select("starts_at").single(),
+    );
+    if (lock && m) {
+      const memberIds = [...teams.a, ...teams.b].filter((s) => s.kind === "m").map((s) => s.id);
+      after(() =>
+        notify(memberIds, { title: "👕 Đã có đội hình", body: `Xem bạn ở đội nào cho buổi ${formatDateTime(m.starts_at)}`, url: `/matches/${matchId}` }),
+      );
+    }
+    refresh(matchId);
+  });
+}

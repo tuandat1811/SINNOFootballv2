@@ -1,0 +1,133 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { isMod, requireActive, requireMod } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { notify } from "@/lib/notify";
+import { must, safe } from "@/lib/safe-action";
+import { formatDateTime, vnLocalToISO } from "@/lib/format";
+import type { ActionResult } from "@/lib/action-result";
+import type { Proposal } from "@/lib/types";
+
+export async function createProposal(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  let createdMatchId: string | null = null;
+  const res = await safe(async () => {
+    const me = await requireActive();
+    const local = String(fd.get("starts_at") ?? "");
+    if (!local) return { error: "Vui lòng chọn ngày giờ" };
+    const starts_at = vnLocalToISO(local);
+    if (new Date(starts_at).getTime() < Date.now()) return { error: "Thời gian phải ở tương lai" };
+    const row = {
+      starts_at,
+      duration_minutes: Number(fd.get("duration_minutes") || 90),
+      location: String(fd.get("location") ?? "").trim() || null,
+      note: String(fd.get("note") ?? "").trim() || null,
+      created_by: me.id,
+    };
+    const supabase = await createClient();
+    const when = formatDateTime(starts_at);
+
+    if (fd.get("direct") === "1") {
+      if (!isMod(me)) return { error: "Chỉ admin hoặc đội trưởng được tạo buổi đá trực tiếp" };
+      const { data } = must(
+        await supabase.from("matches").insert(row).select("id").single(),
+      );
+      createdMatchId = data!.id;
+      after(() =>
+        notify("all-active", { title: "⚽ Lịch đá mới", body: `${when}${row.location ? " · " + row.location : ""}. Xác nhận tham gia nhé!`, url: `/matches/${createdMatchId}` }),
+      );
+    } else {
+      must(await supabase.from("proposals").insert(row));
+      after(() =>
+        notify(
+          "all-active",
+          { title: "🗳️ Đề xuất lịch đá mới", body: `${me.full_name} đề xuất ${when}. Vào vote nhé!`, url: "/schedule" },
+          { excludeUserId: me.id },
+        ),
+      );
+    }
+    revalidatePath("/schedule");
+    revalidatePath("/");
+    return { ok: true };
+  });
+  if (createdMatchId) redirect(`/matches/${createdMatchId}`);
+  return res;
+}
+
+export async function toggleVote(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await requireActive();
+    const proposal_id = String(fd.get("proposal_id"));
+    const supabase = await createClient();
+    if (fd.get("voted") === "1") {
+      must(await supabase.from("proposal_votes").delete().eq("proposal_id", proposal_id).eq("user_id", me.id));
+    } else {
+      must(await supabase.from("proposal_votes").insert({ proposal_id, user_id: me.id }));
+    }
+    revalidatePath("/schedule");
+  });
+}
+
+export async function deleteProposal(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireActive();
+    const supabase = await createClient();
+    const { error, count } = await supabase
+      .from("proposals")
+      .delete({ count: "exact" })
+      .eq("id", String(fd.get("proposal_id")));
+    if (error) throw error;
+    if (!count) return { error: "Bạn không có quyền xoá đề xuất này" };
+    revalidatePath("/schedule");
+  });
+}
+
+export async function chooseProposal(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  let matchId: string | null = null;
+  const res = await safe(async () => {
+    const me = await requireMod();
+    const supabase = await createClient();
+    const proposal_id = String(fd.get("proposal_id"));
+    const { data: p } = await supabase.from("proposals").select("*").eq("id", proposal_id).single();
+    const proposal = p as Proposal | null;
+    if (!proposal || proposal.status !== "open") return { error: "Đề xuất không còn mở" };
+
+    const { data: m } = must(
+      await supabase
+        .from("matches")
+        .insert({
+          starts_at: proposal.starts_at,
+          duration_minutes: proposal.duration_minutes,
+          location: proposal.location,
+          note: proposal.note,
+          proposal_id,
+          created_by: me.id,
+        })
+        .select("id")
+        .single(),
+    );
+    matchId = m!.id;
+    must(await supabase.from("proposals").update({ status: "chosen" }).eq("id", proposal_id));
+
+    // Người đã vote khung giờ này mặc định là "tham gia"
+    const { data: votes } = await supabase.from("proposal_votes").select("user_id").eq("proposal_id", proposal_id);
+    if (votes?.length) {
+      await supabase
+        .from("match_attendance")
+        .insert(votes.map((v) => ({ match_id: matchId, user_id: v.user_id, status: "yes" })));
+    }
+    const when = formatDateTime(proposal.starts_at);
+    after(() =>
+      notify("all-active", {
+        title: "✅ Đã chốt lịch đá",
+        body: `${when}${proposal.location ? " · " + proposal.location : ""}. Xác nhận tham gia nhé!`,
+        url: `/matches/${matchId}`,
+      }),
+    );
+    revalidatePath("/schedule");
+    revalidatePath("/");
+  });
+  if (matchId) redirect(`/matches/${matchId}`);
+  return res;
+}

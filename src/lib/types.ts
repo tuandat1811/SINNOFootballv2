@@ -1,0 +1,122 @@
+export type Role = "admin" | "captain" | "member";
+export type Status = "pending" | "active" | "rejected" | "inactive";
+export type Position = "GK" | "DF" | "MF" | "FW";
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  nickname: string | null;
+  phone: string | null;
+  avatar_url: string | null;
+  position: Position | null;
+  shirt_number: number | null;
+  skill: number;
+  role: Role;
+  status: Status;
+  is_core: boolean;
+  created_at: string;
+}
+
+export interface Proposal {
+  id: string;
+  starts_at: string;
+  duration_minutes: number;
+  location: string | null;
+  note: string | null;
+  status: "open" | "chosen" | "closed";
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface TeamSlot {
+  kind: "m" | "g";
+  id: string;
+}
+
+export interface Teams {
+  a: TeamSlot[];
+  b: TeamSlot[];
+}
+
+export interface Match {
+  id: string;
+  starts_at: string;
+  duration_minutes: number;
+  location: string | null;
+  note: string | null;
+  status: "scheduled" | "cancelled";
+  guest_fee: number | null; // null = chưa chốt phí khách
+  teams: Teams | null;
+  teams_locked: boolean;
+  proposal_id: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface Guest {
+  id: string;
+  match_id: string;
+  name: string;
+  invited_by: string | null;
+  position: Position | null;
+  skill: number;
+}
+
+export interface Due {
+  id: string;
+  code: number;
+  kind: "monthly" | "guest" | "other";
+  member_id: string | null;
+  guest_id: string | null;
+  guest_name: string | null;
+  match_id: string | null;
+  period: string | null;
+  title: string;
+  amount: number;
+  status: "unpaid" | "pending" | "paid";
+  reported_at: string | null;
+  paid_at: string | null;
+  confirmed_by: string | null;
+  created_at: string;
+}
+
+export interface Expense {
+  id: string;
+  spent_on: string;
+  title: string;
+  amount: number;
+  match_id: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface Settings {
+  monthly_fee: number;
+  guest_fee: number;
+  qr_image_url: string | null;
+  bank_bin: string | null;
+  bank_account: string | null;
+  account_name: string | null;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string | null;
+  url: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export const POSITIONS: { value: Position; label: string }[] = [
+  { value: "GK", label: "Thủ môn" },
+  { value: "DF", label: "Hậu vệ" },
+  { value: "MF", label: "Tiền vệ" },
+  { value: "FW", label: "Tiền đạo" },
+];
+
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: "Admin",
+  captain: "Đội trưởng",
+  member: "Thành viên",
+};

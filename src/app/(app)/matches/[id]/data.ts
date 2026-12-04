@@ -1,0 +1,42 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import type { Guest, Match, Profile } from "@/lib/types";
+import type { Player } from "@/lib/teams";
+
+export async function getMatchData(id: string) {
+  const supabase = await createClient();
+  const [{ data: match }, { data: att }, { data: guests }, { data: profiles }, { data: exp }, { data: guestDues }] = await Promise.all([
+    supabase.from("matches").select("*").eq("id", id).maybeSingle(),
+    supabase.from("match_attendance").select("user_id, status").eq("match_id", id),
+    supabase.from("match_guests").select("*").eq("match_id", id).order("created_at"),
+    supabase.from("profiles").select("*").eq("status", "active").order("full_name"),
+    supabase.from("expenses").select("amount").eq("match_id", id),
+    supabase.from("dues").select("guest_id, status, amount").eq("match_id", id).eq("kind", "guest"),
+  ]);
+  if (!match) return null;
+  const members = (profiles ?? []) as Profile[];
+  const byId = new Map(members.map((p) => [p.id, p]));
+  const attendance = new Map((att ?? []).map((a) => [a.user_id as string, a.status as "yes" | "no"]));
+  const guestList = (guests ?? []) as Guest[];
+
+  const going = members.filter((p) => attendance.get(p.id) === "yes");
+  const notGoing = members.filter((p) => attendance.get(p.id) === "no");
+  const noAnswer = members.filter((p) => !attendance.has(p.id));
+
+  const players: Player[] = [
+    ...going.map((p) => ({ kind: "m" as const, id: p.id, name: p.nickname || p.full_name, position: p.position, skill: p.skill, avatar_url: p.avatar_url })),
+    ...guestList.map((g) => ({
+      kind: "g" as const,
+      id: g.id,
+      name: g.name,
+      position: g.position,
+      skill: g.skill,
+      guestOf: g.invited_by ? byId.get(g.invited_by)?.full_name ?? null : null,
+    })),
+  ];
+
+  const expenseTotal = (exp ?? []).reduce((s, e) => s + (e.amount as number), 0);
+  const guestDueStatus = new Map((guestDues ?? []).map((d) => [d.guest_id as string, d.status as "unpaid" | "pending" | "paid"]));
+
+  return { match: match as Match, members, byId, attendance, guests: guestList, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus };
+}
