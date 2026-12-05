@@ -24,13 +24,13 @@ self.addEventListener("notificationclick", (event) => {
   const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const client of list) {
-        if ("focus" in client) {
-          client.navigate(url);
-          return client.focus();
-        }
-      }
-      return self.clients.openWindow(url);
+      const client = list.find((c) => "focus" in c);
+      if (!client) return self.clients.openWindow(url);
+      // navigate() chỉ chạy với tab do SW này điều khiển – lỗi thì mở tab mới
+      return client
+        .focus()
+        .then((c) => (c.navigate ? c.navigate(url) : null))
+        .catch(() => self.clients.openWindow(url));
     }),
   );
 });

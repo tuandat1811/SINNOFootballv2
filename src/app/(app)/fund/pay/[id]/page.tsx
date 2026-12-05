@@ -22,7 +22,14 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
   if (!dueData) notFound();
   const due = dueData as Due;
   const settings = s as Settings;
-  const content = toTransferText(`SINNO ${due.code} ${shortName(me)}`).slice(0, 25);
+  // Nội dung chuyển khoản mang tên người phải trả (không phải người đang xem, vd. admin mở hộ)
+  let payer = due.guest_name ?? "";
+  if (due.member_id === me.id) payer = shortName(me);
+  else if (due.member_id) {
+    const { data: p } = await supabase.from("profiles").select("full_name, nickname").eq("id", due.member_id).maybeSingle();
+    if (p) payer = shortName(p);
+  }
+  const content = toTransferText(`SINNO ${due.code} ${payer}`).slice(0, 25);
   const ready = settings.bank_bin && settings.bank_account;
 
   return (

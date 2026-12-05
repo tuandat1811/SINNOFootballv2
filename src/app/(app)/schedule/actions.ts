@@ -38,6 +38,11 @@ export async function createProposal(_: ActionResult, fd: FormData): Promise<Act
         notify("all-active", { title: "⚽ Lịch đá mới", body: `${when}${row.location ? " · " + row.location : ""}. Xác nhận tham gia nhé!`, url: `/matches/${createdMatchId}` }),
       );
     } else {
+      if (roundId) {
+        const { data: r } = await supabase.from("vote_rounds").select("deadline").eq("id", roundId).maybeSingle();
+        if (!r) return { error: "Không tìm thấy đợt vote" };
+        if (new Date(r.deadline).getTime() <= Date.now()) return { error: "Đợt vote này đã hết hạn" };
+      }
       must(await supabase.from("proposals").insert({ ...row, round_id: roundId }));
       after(() =>
         notify(
@@ -60,6 +65,18 @@ export async function toggleVote(_: ActionResult, fd: FormData): Promise<ActionR
     const me = await requireActive();
     const proposal_id = String(fd.get("proposal_id"));
     const supabase = await createClient();
+    // Kiểm tra trước để báo lỗi dễ hiểu (RLS vẫn chặn ở database)
+    const { data: p } = await supabase
+      .from("proposals")
+      .select("status, vote_rounds(deadline)")
+      .eq("id", proposal_id)
+      .maybeSingle();
+    if (!p || p.status !== "open") return { error: "Khung giờ này không còn mở để vote" };
+    const round = p.vote_rounds as unknown as { deadline: string } | null;
+    if (round && new Date(round.deadline).getTime() <= Date.now()) {
+      revalidatePath("/schedule");
+      return { error: "Đợt vote đã hết hạn" };
+    }
     if (fd.get("voted") === "1") {
       must(await supabase.from("proposal_votes").delete().eq("proposal_id", proposal_id).eq("user_id", me.id));
     } else {

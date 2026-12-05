@@ -21,9 +21,12 @@ export default async function FundPage() {
   const me = await requireActive();
   const admin = isAdmin(me);
   const supabase = await createClient();
-  const [{ data: summary }, { data: duesData }, { data: expData }, { data: profData }, { data: matchData }] = await Promise.all([
+  const [{ data: summary }, { data: openDues }, { data: paidDues }, { data: expData }, { data: profData }, { data: matchData }] = await Promise.all([
     supabase.from("fund_summary").select("*").single(),
-    supabase.from("dues").select("*").order("created_at", { ascending: false }).limit(500),
+    // Tất cả khoản chưa xong (không giới hạn, để khoản cũ không bị "rơi" khỏi danh sách nợ)
+    supabase.from("dues").select("*").neq("status", "paid").order("created_at", { ascending: false }),
+    // Khoản đã thu: chỉ cần gần đây cho lịch sử
+    supabase.from("dues").select("*").eq("status", "paid").order("paid_at", { ascending: false }).limit(60),
     supabase.from("expenses").select("*").order("spent_on", { ascending: false }).limit(60),
     supabase.from("profiles").select("id, full_name, nickname, status, is_core").order("full_name"),
     admin
@@ -31,7 +34,7 @@ export default async function FundPage() {
       : Promise.resolve({ data: [] }),
   ]);
 
-  const dues = (duesData ?? []) as Due[];
+  const dues = [...(openDues ?? []), ...(paidDues ?? [])] as Due[];
   const expenses = (expData ?? []) as Expense[];
   const people = new Map(((profData ?? []) as Profile[]).map((p) => [p.id, p]));
   const income = Number(summary?.total_income ?? 0);

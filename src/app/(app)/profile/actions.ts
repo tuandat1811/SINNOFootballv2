@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { must, safe } from "@/lib/safe-action";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -33,6 +34,9 @@ export async function updateProfile(_: ActionResult, fd: FormData): Promise<Acti
 export async function setAvatar(url: string): Promise<ActionResult> {
   return safe(async () => {
     const me = await requireActive();
+    // Chỉ nhận ảnh nằm trong thư mục của chính mình trên Storage
+    const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${me.id}/`;
+    if (!url.startsWith(prefix)) return { error: "Ảnh không hợp lệ" };
     const supabase = await createClient();
     must(await supabase.from("profiles").update({ avatar_url: url }).eq("id", me.id));
     revalidatePath("/", "layout");
@@ -42,16 +46,18 @@ export async function setAvatar(url: string): Promise<ActionResult> {
 export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<ActionResult> {
   return safe(async () => {
     const me = await requireActive();
-    const supabase = await createClient();
-    // endpoint là unique – xoá bản cũ (có thể của tài khoản khác trên cùng máy) rồi thêm lại
-    await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    if (!sub?.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys?.auth) {
+      return { error: "Đăng ký thông báo không hợp lệ" };
+    }
+    // endpoint là duy nhất cho mỗi trình duyệt. Nếu trước đó máy này đăng nhập tài khoản khác,
+    // bản ghi cũ thuộc người kia (RLS không cho xoá) → dùng service role để chuyển sang người hiện tại.
     must(
-      await supabase.from("push_subscriptions").insert({
-        user_id: me.id,
-        endpoint: sub.endpoint,
-        p256dh: sub.keys.p256dh,
-        auth: sub.keys.auth,
-      }),
+      await createAdminClient()
+        .from("push_subscriptions")
+        .upsert(
+          { user_id: me.id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+          { onConflict: "endpoint" },
+        ),
     );
   });
 }

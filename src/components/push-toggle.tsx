@@ -33,6 +33,11 @@ export function PushToggle({ compact = false }: { compact?: boolean }) {
       if (Notification.permission === "denied") return setState("denied");
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
       const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        // Gắn lại đăng ký của máy này với tài khoản đang đăng nhập (phòng khi đổi tài khoản trên cùng máy)
+        const res = await savePushSubscription(sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } });
+        if (res?.error) return setState("off");
+      }
       setState(sub ? "on" : "off");
     })().catch(() => setState("unsupported"));
   }, []);

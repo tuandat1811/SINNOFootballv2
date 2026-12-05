@@ -42,6 +42,15 @@ export default async function SchedulePage() {
 
   const proposals = (proposalsData ?? []) as Proposal[];
   const rounds = (roundsData ?? []) as VoteRound[];
+  // Khung giờ còn mở nhưng thuộc đợt đã hết hạn lâu hơn 3 ngày → vẫn lấy đợt đó để hiển thị đúng (đã khoá)
+  const missingRoundIds = [
+    ...new Set(proposals.map((p) => p.round_id).filter((id): id is string => !!id && !rounds.some((r) => r.id === id))),
+  ];
+  if (missingRoundIds.length) {
+    const { data } = await supabase.from("vote_rounds").select("*").in("id", missingRoundIds);
+    rounds.unshift(...((data ?? []) as VoteRound[]));
+    rounds.sort((a, b) => a.deadline.localeCompare(b.deadline));
+  }
   const people = new Map(((profilesData ?? []) as Person[]).map((p) => [p.id, p]));
   const votesBy = new Map<string, string[]>();
   for (const v of votesData ?? []) votesBy.set(v.proposal_id, [...(votesBy.get(v.proposal_id) ?? []), v.user_id]);
@@ -50,8 +59,7 @@ export default async function SchedulePage() {
   const past = (pastData ?? []) as Match[];
   const openRounds = rounds.filter((r) => !isPast(r.deadline));
 
-  const roundIds = new Set(rounds.map((r) => r.id));
-  const loose = proposals.filter((p) => !p.round_id || !roundIds.has(p.round_id));
+  const loose = proposals.filter((p) => !p.round_id);
   const ctx = { me, mod, people, votesBy };
 
   return (

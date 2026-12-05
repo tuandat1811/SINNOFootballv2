@@ -13,17 +13,23 @@ export default async function HomePage() {
   const supabase = await createClient();
   const recentIso = hoursAgoISO(2);
 
-  const [{ data: nextData }, { data: myDues }, { count: openProposals }, { data: myVotes }, { data: roundsData }] = await Promise.all([
+  const nowIso = hoursAgoISO(0);
+  const [{ data: nextData }, { data: myDues }, { data: openData }, { data: myVotes }, { data: roundsData }] = await Promise.all([
     supabase.from("matches").select("*").eq("status", "scheduled").gte("starts_at", recentIso).order("starts_at").limit(1),
     supabase.from("dues").select("*").eq("member_id", me.id).neq("status", "paid"),
-    supabase.from("proposals").select("id", { count: "exact", head: true }).eq("status", "open").gte("starts_at", new Date().toISOString()),
-    supabase.from("proposal_votes").select("proposal_id, proposals(round_id)").eq("user_id", me.id),
-    supabase.from("vote_rounds").select("id, title, deadline").gt("deadline", new Date().toISOString()).order("deadline"),
+    supabase.from("proposals").select("id, round_id").eq("status", "open").gte("starts_at", nowIso),
+    supabase.from("proposal_votes").select("proposal_id").eq("user_id", me.id),
+    supabase.from("vote_rounds").select("id, title, deadline").gt("deadline", nowIso).order("deadline"),
   ]);
-  const votedRounds = new Set(
-    (myVotes ?? []).map((v) => (v.proposals as unknown as { round_id: string | null } | null)?.round_id).filter(Boolean),
-  );
-  const pendingRound = (roundsData ?? []).find((r) => !votedRounds.has(r.id));
+  const openList = openData ?? [];
+  const openProposals = openList.length;
+  const myVoteIds = new Set((myVotes ?? []).map((v) => v.proposal_id as string));
+  const myOpenVotes = openList.filter((p) => myVoteIds.has(p.id)).length;
+  // Đợt còn hạn, đã có khung giờ, mà mình chưa vote khung nào
+  const pendingRound = (roundsData ?? []).find((r) => {
+    const inRound = openList.filter((p) => p.round_id === r.id);
+    return inRound.length > 0 && !inRound.some((p) => myVoteIds.has(p.id));
+  });
   const next = (nextData?.[0] ?? null) as Match | null;
   const dues = (myDues ?? []) as Due[];
   const owe = dues.filter((d) => d.status === "unpaid").reduce((s, d) => s + d.amount, 0);
@@ -94,7 +100,7 @@ export default async function HomePage() {
             <Vote className="size-6 text-accent" />
             <p className="mt-2 font-semibold">Vote lịch</p>
             <p className="text-sm text-muted">
-              {openProposals ?? 0} khung giờ{myVotes?.length ? ` · bạn đã vote ${myVotes.length}` : ""}
+              {openProposals} khung giờ{myOpenVotes ? ` · bạn đã vote ${myOpenVotes}` : ""}
             </p>
             {pendingRound && (
               <p className="mt-1 text-xs font-semibold text-brand-red">

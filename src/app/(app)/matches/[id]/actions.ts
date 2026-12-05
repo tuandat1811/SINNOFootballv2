@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireActive, requireMod } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { notify } from "@/lib/notify";
 import { must, safe } from "@/lib/safe-action";
 import { formatDateTime, formatVND, vnLocalToISO } from "@/lib/format";
@@ -149,8 +150,9 @@ export async function deleteMatch(_: ActionResult, fd: FormData): Promise<Action
     await requireMod();
     const supabase = await createClient();
     const id = String(fd.get("match_id"));
-    // xoá các khoản phí khách chưa thu của buổi này
-    await supabase.from("dues").delete().eq("match_id", id).eq("kind", "guest").neq("status", "paid");
+    // Xoá các khoản phí khách chưa thu của buổi này. Bảng dues chỉ admin được xoá (RLS),
+    // nên dùng service role để đội trưởng xoá buổi đá cũng không để lại khoản "mồ côi".
+    must(await createAdminClient().from("dues").delete().eq("match_id", id).eq("kind", "guest").neq("status", "paid"));
     must(await supabase.from("matches").delete().eq("id", id));
     revalidatePath("/schedule");
     revalidatePath("/");

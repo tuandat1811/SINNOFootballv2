@@ -101,6 +101,7 @@ export async function addCustomDue(_: ActionResult, fd: FormData): Promise<Actio
     const amount = Number(fd.get("amount") || 0);
     const target = String(fd.get("member_id") ?? "");
     if (!title || amount <= 0) return { error: "Nhập nội dung và số tiền" };
+    if (!target) return { error: "Chọn người phải đóng" };
     const supabase = await createClient();
     let ids: string[];
     if (target === "__core") {

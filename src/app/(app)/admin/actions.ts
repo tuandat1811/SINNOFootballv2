@@ -17,7 +17,8 @@ export async function reviewMember(_: ActionResult, fd: FormData): Promise<Actio
     const update: Record<string, unknown> = { status };
     if (decision === "approve") {
       update.is_core = fd.get("is_core") === "on";
-      update.skill = Number(fd.get("skill") ?? 5);
+      const skill = Math.round(Number(fd.get("skill") || 5));
+      update.skill = Number.isFinite(skill) ? Math.max(1, Math.min(10, skill)) : 5;
     }
     must(await supabase.from("profiles").update(update).eq("id", id));
     if (status === "active") {
@@ -34,6 +35,8 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
     const id = String(fd.get("id"));
     const role = String(fd.get("role"));
     const status = String(fd.get("status"));
+    const skill = Number(fd.get("skill"));
+    if (!Number.isInteger(skill) || skill < 1 || skill > 10) return { error: "Điểm trình độ phải từ 1 đến 10" };
     if (id === me.id && (role !== "admin" || status !== "active")) {
       return { error: "Bạn không thể tự hạ quyền hoặc khoá chính mình" };
     }
@@ -44,7 +47,7 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
         .update({
           role,
           status,
-          skill: Math.max(1, Math.min(10, Number(fd.get("skill")))),
+          skill,
           is_core: fd.get("is_core") === "on",
         })
         .eq("id", id),
