@@ -7,9 +7,12 @@ import type { Profile } from "@/lib/types";
 /** Profile của người đang đăng nhập (null nếu chưa đăng nhập). Cache theo request. */
 export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
-  const { data } = await supabase.from("profiles").select("*").eq("id", auth.user.id).single();
+  // getClaims kiểm tra chữ ký JWT ngay trên server (khoá ES256 đã cache), không phải gọi lên Supabase Auth
+  // mỗi lần như getUser → bớt 1 lượt mạng cho mỗi trang / mỗi thao tác.
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (!userId) return null;
+  const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
   return (data as Profile) ?? null;
 });
 
