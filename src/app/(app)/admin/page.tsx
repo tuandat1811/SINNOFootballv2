@@ -57,7 +57,7 @@ export default async function AdminPage() {
                   <Input name="skill" type="number" min={1} max={10} defaultValue={5} className="w-20" />
                 </Field>
                 <label className="flex h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" name="is_core" defaultChecked className="size-4 accent-brand-red" /> Đóng quỹ tháng
+                  <input type="checkbox" name="is_core" defaultChecked className="size-4 accent-brand-red" /> Thành viên chính thức (mặc định đóng quỹ)
                 </label>
                 <div className="ml-auto flex gap-2">
                   <SubmitButton name="decision" value="reject" variant="danger" size="sm">Từ chối</SubmitButton>
@@ -94,7 +94,7 @@ export default async function AdminPage() {
       <SectionTitle>Cài đặt quỹ &amp; chuyển khoản</SectionTitle>
       <Card>
         <ActionForm action={updateSettings} className="space-y-3">
-          <Field label="Quỹ tháng – thành viên chính thức (đ)" hint="Phí khách/đá lẻ không cố định: chốt riêng cho từng buổi sau khi đá xong.">
+          <Field label="Mức đóng quỹ mỗi đợt (đ)" hint="Dùng khi admin/đội trưởng báo đóng quỹ. Phí khách/đá lẻ chốt riêng cho từng buổi sau khi đá xong.">
             <Input name="monthly_fee" type="number" min={0} step={1000} defaultValue={s.monthly_fee} />
           </Field>
           <PaymentQrFields userId={me.id} initial={s} />

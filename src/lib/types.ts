@@ -66,8 +66,9 @@ export interface Guest {
 export interface Due {
   id: string;
   code: number;
-  kind: "monthly" | "guest" | "other";
+  kind: "monthly" | "guest" | "other" | "fund";
   member_id: string | null;
+  collection_id: string | null;
   guest_id: string | null;
   guest_name: string | null;
   match_id: string | null;
@@ -78,6 +79,17 @@ export interface Due {
   reported_at: string | null;
   paid_at: string | null;
   confirmed_by: string | null;
+  created_at: string;
+}
+
+export interface FundCollection {
+  id: string;
+  title: string;
+  amount: number;
+  deadline: string;
+  reminded_1d: boolean;
+  reminded_overdue: boolean;
+  created_by: string | null;
   created_at: string;
 }
 

@@ -25,7 +25,7 @@ export default async function ProfilePage() {
         <p className="font-display text-xl font-bold">{me.full_name}</p>
         <div className="flex flex-wrap justify-center gap-1.5">
           <Badge tone={me.role === "member" ? "gray" : "red"}>{ROLE_LABEL[me.role]}</Badge>
-          <Badge tone={me.is_core ? "navy" : "gray"}>{me.is_core ? "Thành viên chính thức" : "Không đóng quỹ tháng"}</Badge>
+          <Badge tone={me.is_core ? "navy" : "gray"}>{me.is_core ? "Thành viên chính thức" : "Thành viên vãng lai"}</Badge>
           <Badge tone="yellow">Trình độ {me.skill}/10</Badge>
         </div>
       </Card>

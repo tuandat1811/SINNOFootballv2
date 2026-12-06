@@ -31,7 +31,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
         </div>
         <ActionForm action={updateMember} className="space-y-3">
           <input type="hidden" name="id" value={m.id} />
-          <Field label="Vai trò" hint="Đội trưởng được chốt lịch, thêm khách và chia đội.">
+          <Field label="Vai trò" hint="Đội trưởng được chốt lịch, thêm khách, chia đội, báo đóng quỹ và xác nhận đã thu.">
             <Select name="role" defaultValue={m.role}>
               <option value="member">Thành viên</option>
               <option value="captain">Đội trưởng</option>
@@ -51,7 +51,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="is_core" defaultChecked={m.is_core} className="size-4 accent-brand-red" />
-            Thành viên chính thức (đóng quỹ tháng)
+            Thành viên chính thức (mặc định được chọn khi báo đóng quỹ)
           </label>
           <SubmitButton className="w-full">Lưu</SubmitButton>
         </ActionForm>

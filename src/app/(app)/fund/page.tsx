@@ -1,27 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, QrCode, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock, Megaphone, QrCode, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
-import { isAdmin, requireActive } from "@/lib/auth";
-import { currentPeriod, formatDate, formatVND, shortName } from "@/lib/format";
+import { isAdmin, isMod, requireActive } from "@/lib/auth";
+import { deadlineLabel, formatDate, formatDateTime, formatVND, hoursAgoISO, isPast, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Due, Expense, Match, Profile } from "@/lib/types";
-import { addCustomDue, addExpense, confirmDue, deleteExpense, generateMonthly, markUnpaid } from "./actions";
+import type { Due, Expense, FundCollection, Match, Profile } from "@/lib/types";
+import { addCustomDue, addExpense, cancelCollection, confirmDue, createCollection, deleteExpense, markUnpaid } from "./actions";
 
 export const metadata: Metadata = { title: "Quỹ" };
-
-function periodOptions() {
-  const now = new Date();
-  return [-1, 0, 1].map((o) => currentPeriod(new Date(now.getFullYear(), now.getMonth() + o, 15)));
-}
 
 export default async function FundPage() {
   const me = await requireActive();
   const admin = isAdmin(me);
+  const mod = isMod(me);
   const supabase = await createClient();
-  const [{ data: summary }, { data: openDues }, { data: paidDues }, { data: expData }, { data: profData }, { data: matchData }] = await Promise.all([
+  const [
+    { data: summary },
+    { data: openDues },
+    { data: paidDues },
+    { data: expData },
+    { data: profData },
+    { data: matchData },
+    { data: collData },
+    { data: settingsData },
+  ] = await Promise.all([
     supabase.from("fund_summary").select("*").single(),
     // Tất cả khoản chưa xong (không giới hạn, để khoản cũ không bị "rơi" khỏi danh sách nợ)
     supabase.from("dues").select("*").neq("status", "paid").order("created_at", { ascending: false }),
@@ -32,9 +37,34 @@ export default async function FundPage() {
     admin
       ? supabase.from("matches").select("id, starts_at, location").order("starts_at", { ascending: false }).limit(10)
       : Promise.resolve({ data: [] }),
+    // Đợt thu còn hạn hoặc mới hết hạn trong 30 ngày
+    supabase.from("fund_collections").select("*").gte("deadline", hoursAgoISO(24 * 30)).order("deadline"),
+    supabase.from("settings").select("monthly_fee").eq("id", 1).single(),
   ]);
 
   const dues = [...(openDues ?? []), ...(paidDues ?? [])] as Due[];
+  const fee = Number(settingsData?.monthly_fee ?? 0);
+  const allCollections = (collData ?? []) as FundCollection[];
+  // Mỗi đợt: số khoản, số đã đóng (đếm riêng để không phụ thuộc giới hạn lịch sử)
+  const collectionStats = new Map<string, { total: number; paid: number; unpaidNames: string[] }>();
+  if (allCollections.length) {
+    const { data: rows } = await supabase
+      .from("dues")
+      .select("collection_id, member_id, status")
+      .in("collection_id", allCollections.map((c) => c.id));
+    for (const r of rows ?? []) {
+      const st = collectionStats.get(r.collection_id) ?? { total: 0, paid: 0, unpaidNames: [] };
+      st.total++;
+      if (r.status === "paid") st.paid++;
+      else if (r.status === "unpaid" && r.member_id) st.unpaidNames.push(r.member_id);
+      collectionStats.set(r.collection_id, st);
+    }
+  }
+  // Hiện đợt còn hạn, hoặc đã quá hạn mà còn người chưa đóng
+  const collections = allCollections.filter((c) => {
+    const st = collectionStats.get(c.id);
+    return !isPast(c.deadline) || (st && st.paid < st.total);
+  });
   const expenses = (expData ?? []) as Expense[];
   const people = new Map(((profData ?? []) as Profile[]).map((p) => [p.id, p]));
   const income = Number(summary?.total_income ?? 0);
@@ -111,8 +141,101 @@ export default async function FundPage() {
         </div>
       )}
 
-      {/* ADMIN: CHỜ XÁC NHẬN */}
-      {admin && (
+      {/* ĐỢT THU QUỸ */}
+      {collections.length > 0 && (
+        <>
+          <SectionTitle>Đợt thu quỹ</SectionTitle>
+          <div className="space-y-2">
+            {collections.map((c) => {
+              const st = collectionStats.get(c.id) ?? { total: 0, paid: 0, unpaidNames: [] };
+              const overdue = isPast(c.deadline);
+              return (
+                <Card key={c.id} className={cn(!overdue && "border-l-4 border-l-brand-red")}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-display text-lg font-bold">{c.title}</p>
+                      <p className="flex items-center gap-1 text-sm text-muted">
+                        <Clock className="size-3.5" /> Hạn đóng: <span className="capitalize">{formatDateTime(c.deadline)}</span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge tone="navy">{formatVND(c.amount)}/người</Badge>
+                      {overdue ? <Badge tone="red">Quá hạn</Badge> : <Badge tone="yellow">{deadlineLabel(c.deadline)}</Badge>}
+                    </div>
+                  </div>
+                  <p className="mt-2 text-sm">
+                    <b>{st.paid}</b>
+                    <span className="text-muted">/{st.total} người đã đóng</span>
+                  </p>
+                  {st.unpaidNames.length > 0 && (
+                    <p className="mt-1 text-sm text-muted">
+                      Chưa đóng: {st.unpaidNames.map((id) => shortName(people.get(id) ?? { full_name: "?" })).join(", ")}
+                    </p>
+                  )}
+                  {mod && (
+                    <ActionForm action={cancelCollection} className="mt-2">
+                      <input type="hidden" name="collection_id" value={c.id} />
+                      <SubmitButton size="sm" variant="ghost" confirm={`Huỷ đợt "${c.title}"? Các khoản chưa đóng sẽ bị xoá, khoản đã đóng vẫn giữ.`}>
+                        <Trash2 className="size-4" /> Huỷ đợt thu
+                      </SubmitButton>
+                    </ActionForm>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* BÁO ĐÓNG QUỸ (admin / đội trưởng) */}
+      {mod && (
+        <>
+          <SectionTitle>Báo đóng quỹ</SectionTitle>
+          <Card>
+            {fee <= 0 ? (
+              <p className="text-sm text-muted">
+                Chưa cài mức đóng quỹ. {admin ? <Link href="/admin" className="font-semibold text-accent underline">Cài trong trang Quản trị</Link> : "Nhờ admin cài trong trang Quản trị."}
+              </p>
+            ) : (
+              <ActionForm action={createCollection} resetOnSuccess className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Tên đợt thu">
+                    <Input name="title" placeholder="VD: Quỹ đợt 1 – tháng 12" required />
+                  </Field>
+                  <Field label="Hạn đóng" hint="Người chưa đóng được nhắc 1 ngày trước hạn và khi quá hạn.">
+                    <Input name="deadline" type="datetime-local" required />
+                  </Field>
+                </div>
+                <p className="text-sm">
+                  Số tiền mỗi người: <b>{formatVND(fee)}</b>
+                  <span className="text-muted"> (theo mức cài đặt)</span>
+                </p>
+                <fieldset>
+                  <legend className="mb-1 text-sm font-medium">Người phải đóng</legend>
+                  <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto rounded-xl bg-canvas p-2 sm:grid-cols-2">
+                    {[...people.values()]
+                      .filter((p) => p.status === "active")
+                      .map((p) => (
+                        <label key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface">
+                          <input type="checkbox" name="member_ids" value={p.id} defaultChecked={p.is_core} className="size-4 accent-brand-red" />
+                          <span className="truncate">{p.full_name}</span>
+                          {!p.is_core && <span className="text-xs text-muted">vãng lai</span>}
+                        </label>
+                      ))}
+                  </div>
+                  <p className="mt-1 text-xs text-muted">Mặc định chọn sẵn thành viên chính thức.</p>
+                </fieldset>
+                <SubmitButton className="w-full">
+                  <Megaphone className="size-4" /> Báo đóng quỹ
+                </SubmitButton>
+              </ActionForm>
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* CHỜ XÁC NHẬN (admin / đội trưởng) */}
+      {mod && (
         <>
           <SectionTitle action={pendingConfirm.length > 0 && <Badge tone="red">{pendingConfirm.length}</Badge>}>
             Chờ xác nhận
@@ -159,7 +282,7 @@ export default async function FundPage() {
                   <li key={d.id} className="flex items-center gap-2 text-sm text-muted">
                     <span className="flex-1">{d.title}</span>
                     <span>{formatVND(d.amount)}</span>
-                    {admin && (
+                    {mod && (
                       <ActionForm action={confirmDue}>
                         <input type="hidden" name="due_id" value={d.id} />
                         <SubmitButton size="sm" variant="secondary" confirm={`Đánh dấu "${d.title}" của ${who(d)} là đã thu?`}>
@@ -180,26 +303,6 @@ export default async function FundPage() {
         <>
           <SectionTitle>Công cụ thủ quỹ</SectionTitle>
           <div className="grid items-start gap-2 md:grid-cols-2">
-            <Card>
-              <details>
-                <summary className="cursor-pointer font-semibold">Tạo quỹ tháng</summary>
-                <ActionForm action={generateMonthly} className="mt-3 flex items-end gap-2">
-                  <Field label="Kỳ">
-                    <Select name="period" defaultValue={currentPeriod()}>
-                      {periodOptions().map((p) => (
-                        <option key={p} value={p}>
-                          Tháng {p.slice(5)}/{p.slice(0, 4)}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <SubmitButton className="shrink-0">Tạo</SubmitButton>
-                </ActionForm>
-                <p className="mt-2 text-xs text-muted">
-                  Tạo khoản quỹ tháng cho mọi thành viên chính thức (không tạo trùng). Hệ thống cũng tự tạo vào ngày 1 hằng tháng.
-                </p>
-              </details>
-            </Card>
             <Card>
               <details>
                 <summary className="cursor-pointer font-semibold">Thêm khoản thu khác</summary>
@@ -294,7 +397,7 @@ export default async function FundPage() {
                   </SubmitButton>
                 </ActionForm>
               )}
-              {admin && r.in && (
+              {mod && r.in && (
                 <ActionForm action={markUnpaid}>
                   <input type="hidden" name="due_id" value={r.id} />
                   <SubmitButton size="sm" variant="ghost" aria-label="Huỷ xác nhận" confirm="Huỷ xác nhận khoản thu này (chuyển về chưa đóng)?">
