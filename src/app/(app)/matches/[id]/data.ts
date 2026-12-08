@@ -1,17 +1,20 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { Guest, Match, Profile } from "@/lib/types";
+import { getSkills } from "@/lib/skills";
+import { DEFAULT_SKILL, PROFILE_COLUMNS, type Guest, type Match, type Profile } from "@/lib/types";
 import type { Player } from "@/lib/teams";
 
 export async function getMatchData(id: string) {
   const supabase = await createClient();
-  const [{ data: match }, { data: att }, { data: guests }, { data: profiles }, { data: exp }, { data: guestDues }] = await Promise.all([
+  const [{ data: match }, { data: att }, { data: guests }, { data: profiles }, { data: exp }, { data: guestDues }, skills] = await Promise.all([
     supabase.from("matches").select("*").eq("id", id).maybeSingle(),
     supabase.from("match_attendance").select("user_id, status").eq("match_id", id),
     supabase.from("match_guests").select("*").eq("match_id", id).order("created_at"),
-    supabase.from("profiles").select("*").eq("status", "active").order("full_name"),
+    supabase.from("profiles").select(PROFILE_COLUMNS).eq("status", "active").order("full_name"),
     supabase.from("expenses").select("amount").eq("match_id", id),
     supabase.from("dues").select("guest_id, status, amount").eq("match_id", id).eq("kind", "guest"),
+    // Admin/đội trưởng nhận điểm mọi người; thành viên thường chỉ nhận điểm của mình (không dùng tới)
+    getSkills(),
   ]);
   if (!match) return null;
   const members = (profiles ?? []) as Profile[];
@@ -24,7 +27,7 @@ export async function getMatchData(id: string) {
   const noAnswer = members.filter((p) => !attendance.has(p.id));
 
   const players: Player[] = [
-    ...going.map((p) => ({ kind: "m" as const, id: p.id, name: p.nickname || p.full_name, position: p.position, skill: p.skill, avatar_url: p.avatar_url })),
+    ...going.map((p) => ({ kind: "m" as const, id: p.id, name: p.nickname || p.full_name, position: p.position, skill: skills.get(p.id) ?? DEFAULT_SKILL, avatar_url: p.avatar_url })),
     ...guestList.map((g) => ({
       kind: "g" as const,
       id: g.id,

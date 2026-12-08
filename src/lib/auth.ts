@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 
 /** Profile của người đang đăng nhập (null nếu chưa đăng nhập). Cache theo request. */
 export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
@@ -12,7 +12,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
   if (!userId) return null;
-  const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
+  const { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single();
   return (data as Profile) ?? null;
 });
 

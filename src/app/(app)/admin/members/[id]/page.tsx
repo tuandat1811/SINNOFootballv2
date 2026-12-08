@@ -5,7 +5,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { Avatar, Card, Field, Input, Narrow, PageTitle, Select } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/types";
+import { getSkills } from "@/lib/skills";
+import { DEFAULT_SKILL, PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { updateMember } from "../../actions";
 
 export default async function AdminMemberPage({ params }: PageProps<"/admin/members/[id]">) {
@@ -13,7 +14,10 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
   const me = await requireActive();
   if (!isAdmin(me)) notFound();
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+  const [{ data }, skills] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", id).maybeSingle(),
+    getSkills(),
+  ]);
   if (!data) notFound();
   const m = data as Profile;
 
@@ -47,7 +51,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
             </Select>
           </Field>
           <Field label="Điểm trình độ (1–10)">
-            <Input name="skill" type="number" min={1} max={10} defaultValue={m.skill} />
+            <Input name="skill" type="number" min={1} max={10} defaultValue={skills.get(m.id) ?? DEFAULT_SKILL} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="is_core" defaultChecked={m.is_core} className="size-4 accent-brand-red" />

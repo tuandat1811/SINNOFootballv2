@@ -7,7 +7,8 @@ import { Avatar, Badge, Card, Columns, Empty, Field, Input, Main, PageTitle, Sec
 import { isAdmin, requireActive } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { ROLE_LABEL, type Profile, type Settings } from "@/lib/types";
+import { getSkills } from "@/lib/skills";
+import { PROFILE_COLUMNS, ROLE_LABEL, type Profile, type Settings } from "@/lib/types";
 import { notFound } from "next/navigation";
 import { reviewMember, updateSettings } from "./actions";
 import { PaymentQrFields } from "./payment-qr-fields";
@@ -20,9 +21,10 @@ export default async function AdminPage() {
   const me = await requireActive();
   if (!isAdmin(me)) notFound();
   const supabase = await createClient();
-  const [{ data: profiles }, { data: settings }] = await Promise.all([
-    supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+  const [{ data: profiles }, { data: settings }, skills] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLUMNS).order("created_at", { ascending: false }),
     supabase.from("settings").select("*").eq("id", 1).single(),
+    getSkills(),
   ]);
   const all = (profiles ?? []) as Profile[];
   const pending = all.filter((p) => p.status === "pending");
@@ -82,7 +84,7 @@ export default async function AdminPage() {
                 {!p.is_core && <Badge>Không đóng quỹ</Badge>}
               </div>
             </div>
-            <Badge tone="yellow">{p.skill}</Badge>
+            {skills.has(p.id) && <Badge tone="yellow">{skills.get(p.id)}</Badge>}
             <ChevronRight className="size-4 text-muted" />
           </Link>
         ))}

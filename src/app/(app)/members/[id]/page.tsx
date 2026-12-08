@@ -5,15 +5,21 @@ import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge } from "@/compo
 import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
-import { POSITIONS, ROLE_LABEL, type Profile } from "@/lib/types";
+import { getSkills } from "@/lib/skills";
+import { POSITIONS, PROFILE_COLUMNS, ROLE_LABEL, type Profile } from "@/lib/types";
 
 export default async function MemberPage({ params }: PageProps<"/members/[id]">) {
   const { id } = await params;
   const me = await requireActive();
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+  const mod = isMod(me);
+  const [{ data }, skills] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", id).maybeSingle(),
+    mod ? getSkills() : Promise.resolve(new Map<string, number>()),
+  ]);
   if (!data) notFound();
   const m = data as Profile;
+  const skill = skills.get(m.id);
 
   const { count: played } = await supabase
     .from("match_attendance")
@@ -47,8 +53,8 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
             <dd className="font-semibold">{played ?? 0}</dd>
           </div>
           <div className="rounded-xl bg-canvas py-2">
-            <dt className="text-xs text-muted">{isMod(me) ? "Trình độ" : "Tham gia"}</dt>
-            <dd className="font-semibold">{isMod(me) ? `${m.skill}/10` : formatDate(m.created_at)}</dd>
+            <dt className="text-xs text-muted">{mod ? "Trình độ" : "Tham gia"}</dt>
+            <dd className="font-semibold">{mod ? (skill != null ? `${skill}/10` : "—") : formatDate(m.created_at)}</dd>
           </div>
         </dl>
         {m.phone && (

@@ -6,6 +6,7 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Columns, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
 import { requireActive } from "@/lib/auth";
+import { getSkills } from "@/lib/skills";
 import { POSITIONS, ROLE_LABEL } from "@/lib/types";
 import { logout } from "@/app/(auth)/actions";
 import { updateProfile } from "./actions";
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Hồ sơ của tôi" };
 
 export default async function ProfilePage() {
   const me = await requireActive();
+  const mySkill = (await getSkills()).get(me.id);
   return (
     <>
       <PageTitle>Hồ sơ của tôi</PageTitle>
@@ -26,7 +28,7 @@ export default async function ProfilePage() {
         <div className="flex flex-wrap justify-center gap-1.5">
           <Badge tone={me.role === "member" ? "gray" : "red"}>{ROLE_LABEL[me.role]}</Badge>
           <Badge tone={me.is_core ? "navy" : "gray"}>{me.is_core ? "Thành viên chính thức" : "Thành viên vãng lai"}</Badge>
-          <Badge tone="yellow">Trình độ {me.skill}/10</Badge>
+          {mySkill != null && <Badge tone="yellow">Trình độ {mySkill}/10</Badge>}
         </div>
       </Card>
 

@@ -10,12 +10,21 @@ export interface Profile {
   avatar_url: string | null;
   position: Position | null;
   shirt_number: number | null;
-  skill: number;
   role: Role;
   status: Status;
   is_core: boolean;
   created_at: string;
 }
+
+/**
+ * Các cột của profiles mà người dùng đăng nhập được đọc (migration 0006).
+ * Không dùng select("*"): cột skill đã bị chặn nên "*" sẽ lỗi permission denied.
+ * Điểm trình độ lấy qua getSkills() trong @/lib/skills.
+ */
+export const PROFILE_COLUMNS =
+  "id, full_name, nickname, phone, avatar_url, position, shirt_number, role, status, is_core, created_at";
+
+export const DEFAULT_SKILL = 5;
 
 export interface Proposal {
   id: string;

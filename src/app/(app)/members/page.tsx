@@ -3,14 +3,19 @@ import Link from "next/link";
 import { Avatar, Badge, Card, PageTitle, PositionBadge } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { POSITIONS, ROLE_LABEL, type Profile } from "@/lib/types";
+import { getSkills } from "@/lib/skills";
+import { POSITIONS, PROFILE_COLUMNS, ROLE_LABEL, type Profile } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Thành viên" };
 
 export default async function MembersPage() {
   const me = await requireActive();
+  const mod = isMod(me);
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("*").eq("status", "active").order("full_name");
+  const [{ data }, skills] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLUMNS).eq("status", "active").order("full_name"),
+    mod ? getSkills() : Promise.resolve(new Map<string, number>()),
+  ]);
   const members = (data ?? []) as Profile[];
 
   const groups = [...POSITIONS.map((p) => ({ key: p.value as string | null, label: p.label })), { key: null, label: "Chưa chọn vị trí" }]
@@ -44,7 +49,7 @@ export default async function MembersPage() {
                   {m.shirt_number != null && (
                     <span className="font-display text-2xl font-bold text-accent/30">#{m.shirt_number}</span>
                   )}
-                  {isMod(me) && <Badge tone="yellow">{m.skill}</Badge>}
+                  {mod && skills.has(m.id) && <Badge tone="yellow">{skills.get(m.id)}</Badge>}
                 </Link>
               ))}
             </Card>
