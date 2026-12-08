@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notify } from "@/lib/notify";
 import { must, safe } from "@/lib/safe-action";
-import { formatDateTime, formatVND, vnLocalToISO } from "@/lib/format";
+import { formatDateTime, formatVND, isPast, vnLocalToISO } from "@/lib/format";
 import type { ActionResult } from "@/lib/action-result";
 import type { Teams } from "@/lib/types";
 
@@ -23,14 +23,20 @@ export async function setAttendance(_: ActionResult, fd: FormData): Promise<Acti
     const match_id = String(fd.get("match_id"));
     const status = fd.get("status") === "yes" ? "yes" : "no";
     const supabase = await createClient();
-    const { data: m } = await supabase.from("matches").select("teams_locked, status").eq("id", match_id).single();
-    if (m?.status === "cancelled") return { error: "Buổi đá đã bị huỷ" };
+    const { data: m } = await supabase
+      .from("matches")
+      .select("teams_locked, status, starts_at, duration_minutes")
+      .eq("id", match_id)
+      .maybeSingle();
+    if (!m) return { error: "Không tìm thấy buổi đá" };
+    if (m.status === "cancelled") return { error: "Buổi đá đã bị huỷ" };
+    if (isPast(m.starts_at, m.duration_minutes)) return { error: "Buổi đá đã kết thúc" };
     must(
       await supabase
         .from("match_attendance")
         .upsert({ match_id, user_id: me.id, status, updated_at: new Date().toISOString() }),
     );
-    if (m?.teams_locked && status === "no") {
+    if (m.teams_locked && status === "no") {
       after(() =>
         notify("mods", { title: "Có người báo vắng sau khi chốt đội", body: `${me.full_name} báo không tham gia.`, url: `/matches/${match_id}` }),
       );

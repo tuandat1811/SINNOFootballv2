@@ -77,9 +77,18 @@ export async function toggleVote(_: ActionResult, fd: FormData): Promise<ActionR
       revalidatePath("/schedule");
       return { error: "Đợt vote đã hết hạn" };
     }
-    if (fd.get("voted") === "1") {
+    // Đọc trạng thái thật từ database thay vì tin cờ "voted" của form: trang cũ / 2 tab / bấm 2 lần
+    // sẽ gửi cờ lỗi thời → insert trùng khoá chính hoặc xoá nhầm vote.
+    const { data: existing } = await supabase
+      .from("proposal_votes")
+      .select("proposal_id")
+      .eq("proposal_id", proposal_id)
+      .eq("user_id", me.id)
+      .maybeSingle();
+    const wantVoted = fd.get("voted") !== "1";
+    if (!wantVoted && existing) {
       must(await supabase.from("proposal_votes").delete().eq("proposal_id", proposal_id).eq("user_id", me.id));
-    } else {
+    } else if (wantVoted && !existing) {
       must(await supabase.from("proposal_votes").insert({ proposal_id, user_id: me.id }));
     }
     revalidatePath("/schedule");
@@ -110,22 +119,31 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
     const proposal = p as Proposal | null;
     if (!proposal || proposal.status !== "open") return { error: "Đề xuất không còn mở" };
 
-    const { data: m } = must(
-      await supabase
-        .from("matches")
-        .insert({
-          starts_at: proposal.starts_at,
-          duration_minutes: proposal.duration_minutes,
-          location: proposal.location,
-          note: proposal.note,
-          proposal_id,
-          created_by: me.id,
-        })
-        .select("id")
-        .single(),
+    // "Giữ chỗ" đề xuất trước (chỉ thành công nếu còn open) để 2 người bấm chốt cùng lúc
+    // không tạo ra 2 buổi đá trùng nhau.
+    const { data: claimed } = must(
+      await supabase.from("proposals").update({ status: "chosen" }).eq("id", proposal_id).eq("status", "open").select("id"),
     );
-    matchId = m!.id;
-    must(await supabase.from("proposals").update({ status: "chosen" }).eq("id", proposal_id));
+    if (!claimed?.length) return { error: "Đề xuất này vừa được chốt bởi người khác" };
+
+    const created = await supabase
+      .from("matches")
+      .insert({
+        starts_at: proposal.starts_at,
+        duration_minutes: proposal.duration_minutes,
+        location: proposal.location,
+        note: proposal.note,
+        proposal_id,
+        created_by: me.id,
+      })
+      .select("id")
+      .single();
+    if (created.error) {
+      // Trả đề xuất về trạng thái mở để có thể chốt lại
+      await supabase.from("proposals").update({ status: "open" }).eq("id", proposal_id);
+      throw new Error(created.error.message);
+    }
+    matchId = created.data.id;
 
     // Người đã vote khung giờ này mặc định là "tham gia"
     const { data: votes } = await supabase.from("proposal_votes").select("user_id").eq("proposal_id", proposal_id);

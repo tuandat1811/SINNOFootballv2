@@ -3,15 +3,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { after } from "next/server";
 import { notify } from "@/lib/notify";
+import { safeNextPath } from "@/lib/safe-next";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
-function safeNext(next: FormDataEntryValue | null) {
-  const n = typeof next === "string" ? next : "";
-  return n.startsWith("/") && !n.startsWith("//") ? n : "/";
-}
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const supabase = await createClient();
@@ -24,7 +20,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
       return { error: "Email chưa được xác nhận. Vui lòng kiểm tra hộp thư." };
     return { error: "Email hoặc mật khẩu không đúng." };
   }
-  redirect(safeNext(fd.get("next")));
+  redirect(safeNextPath(fd.get("next")));
 }
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
@@ -49,6 +45,8 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
     if (error.message.toLowerCase().includes("already")) return { error: "Email này đã được đăng ký." };
     return { error: error.message };
   }
+  // Khi bật "Confirm email", Supabase không báo lỗi với email đã tồn tại mà trả về user giả không có identity
+  if (data.user && data.user.identities?.length === 0) return { error: "Email này đã được đăng ký." };
 
   after(() => notify("admins", {
     title: "Có thành viên mới đăng ký",

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Chờ duyệt" };
 
 export default async function PendingPage() {
   const me = await getCurrentProfile();
-  if (!me) redirect("/login");
+  if (!me) redirect("/auth/signout");
   if (me.status === "active") redirect("/");
 
   return (

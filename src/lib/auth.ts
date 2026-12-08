@@ -18,7 +18,8 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 
 export async function requireActive(): Promise<Profile> {
   const me = await getCurrentProfile();
-  if (!me) redirect("/login");
+  // Chưa đăng nhập thì proxy đã chặn từ trước, nên tới đây mà không có profile = phiên "mồ côi"
+  if (!me) redirect("/auth/signout");
   if (me.status !== "active") redirect("/pending");
   return me;
 }

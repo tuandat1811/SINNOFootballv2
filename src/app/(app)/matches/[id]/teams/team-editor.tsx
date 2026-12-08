@@ -35,9 +35,12 @@ export function TeamEditor({
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ tone: "red" | "green"; text: string } | null>(null);
 
+  // Người mới xác nhận sau khi trang đã mở (router.refresh) chưa có trong `sides` → coi là "chưa xếp",
+  // nếu không họ sẽ không hiện ở đâu và vẫn chốt được đội hình thiếu người.
+  const sideOf = (key: string): Side => sides[key] ?? "pool";
   const list = (side: Side) =>
     players
-      .filter((p) => sides[slotKey(p)] === side)
+      .filter((p) => sideOf(slotKey(p)) === side)
       .sort((x, y) => (x.position === "GK" ? -1 : 0) - (y.position === "GK" ? -1 : 0) || y.skill - x.skill);
   const total = (side: Side) => list(side).reduce((s, p) => s + p.skill, 0);
 
@@ -45,8 +48,8 @@ export function TeamEditor({
     setMsg(null);
     if (!selected) return setSelected(key);
     if (selected === key) return setSelected(null);
-    const s1 = sides[selected];
-    const s2 = sides[key];
+    const s1 = sideOf(selected);
+    const s2 = sideOf(key);
     if (s1 !== s2) {
       // hoán đổi 2 người ở 2 bên
       setSides({ ...sides, [selected]: s2, [key]: s1 });
@@ -119,7 +122,7 @@ export function TeamEditor({
             <button
               type="button"
               onClick={() => moveSelected(t)}
-              disabled={!selected || sides[selected] === t}
+              disabled={!selected || sideOf(selected) === t}
               className={cn(
                 "flex w-full items-center justify-between rounded-t-2xl px-3 py-2 text-left disabled:cursor-default",
                 TEAM_META[t].color,
@@ -131,7 +134,7 @@ export function TeamEditor({
                 {list(t).length} · {total(t)}đ
               </span>
             </button>
-            {selected && sides[selected] !== t && (
+            {selected && sideOf(selected) !== t && (
               <p className="bg-surface px-3 py-1 text-[11px] text-muted ring-1 ring-line">↑ Chạm tên đội để chuyển sang</p>
             )}
             <ul className="min-h-24 space-y-1 rounded-b-2xl bg-surface p-1.5 ring-1 ring-line">
@@ -154,7 +157,7 @@ export function TeamEditor({
         </div>
       )}
 
-      {selected && sides[selected] !== "pool" && (
+      {selected && sideOf(selected) !== "pool" && (
         <Button variant="ghost" size="sm" onClick={() => moveSelected("pool")} className="w-full">
           <ArrowLeftRight className="size-4" /> Bỏ ra khỏi đội
         </Button>
