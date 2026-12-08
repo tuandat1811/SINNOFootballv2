@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notify } from "@/lib/notify";
+import { notify, notifyEach } from "@/lib/notify";
 import { formatDateTime, formatVND, vnDaysUntil } from "@/lib/format";
 
 /**
@@ -56,18 +56,21 @@ export async function GET(req: NextRequest) {
     if (!stage) continue;
     const { data: unpaid } = await admin
       .from("dues")
-      .select("member_id")
+      .select("id, member_id")
       .eq("collection_id", c.id)
       .eq("status", "unpaid")
       .not("member_id", "is", null);
     const ids = (unpaid ?? []).map((d) => d.member_id as string);
-    if (ids.length) {
-      await notify(ids, {
-        title: stage === "1d" ? "💸 Ngày mai hết hạn đóng quỹ" : "⚠️ Đã quá hạn đóng quỹ",
-        body: `${c.title} – ${formatVND(c.amount)}, hạn ${formatDateTime(c.deadline)}.`,
-        url: "/fund",
-      });
-    }
+    await notifyEach(
+      (unpaid ?? []).map((d) => ({
+        userId: d.member_id as string,
+        payload: {
+          title: stage === "1d" ? "💸 Ngày mai hết hạn đóng quỹ" : "⚠️ Đã quá hạn đóng quỹ",
+          body: `${c.title} – ${formatVND(c.amount)}, hạn ${formatDateTime(c.deadline)}. Bấm để mở mã QR.`,
+          url: `/fund/pay/${d.id}`,
+        },
+      })),
+    );
     // Quá hạn thì không cần nhắc "trước 1 ngày" nữa
     await admin
       .from("fund_collections")

@@ -246,16 +246,16 @@ export default async function FundPage() {
             <Card className="divide-y divide-line p-0">
               {pendingConfirm.map((d) => (
                 <div key={d.id} className="flex items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
+                  <Link href={`/fund/pay/${d.id}`} className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">{who(d)}</p>
                     <p className="truncate text-xs text-muted">
                       {d.title} · mã SINNO {d.code}
                     </p>
-                  </div>
+                  </Link>
                   <span className="text-sm font-bold">{formatVND(d.amount)}</span>
-                  <ActionForm action={confirmDue}>
+                  <ActionForm action={confirmDue} inlineMessage={false}>
                     <input type="hidden" name="due_id" value={d.id} />
-                    <SubmitButton size="sm">Xác nhận</SubmitButton>
+                    <SubmitButton size="sm">{d.kind === "fund" ? "Xác nhận đóng quỹ" : "Xác nhận"}</SubmitButton>
                   </ActionForm>
                 </div>
               ))}

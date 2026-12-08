@@ -1,15 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CopyButton } from "@/components/copy-button";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Badge, Card, Narrow, PageTitle } from "@/components/ui";
-import { requireActive } from "@/lib/auth";
+import { CircleCheck } from "lucide-react";
+import { isMod, requireActive } from "@/lib/auth";
 import { bankName, vietQrUrl } from "@/lib/banks";
-import { formatVND, shortName, toTransferText } from "@/lib/format";
+import { formatDateTime, formatVND, shortName, toTransferText } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Due, Settings } from "@/lib/types";
-import { reportPaid } from "../../actions";
+import { confirmDue, rejectReport, reportPaid } from "../../actions";
+
+export const metadata: Metadata = { title: "Thanh toán" };
 
 export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
   const { id } = await params;
@@ -31,22 +35,28 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
   }
   const content = toTransferText(`SINNO ${due.code} ${payer}`).slice(0, 25);
   const ready = settings.bank_bin && settings.bank_account;
+  const mine = due.member_id === me.id;
+  const mod = isMod(me);
+  const isFund = due.kind === "fund";
+  // Người thu mở khoản đang chờ xác nhận của người khác: chỉ cần nút xác nhận, không cần mã QR
+  const showQr = due.status === "unpaid" || (due.status === "pending" && (mine || !mod));
 
   return (
     <Narrow>
       <Link href="/fund" className="mb-3 inline-block text-sm text-muted">← Quỹ</Link>
-      <PageTitle>Thanh toán</PageTitle>
+      <PageTitle>{isFund ? "Đóng quỹ" : "Thanh toán"}</PageTitle>
 
       <Card className="text-center">
         <p className="text-sm text-muted">{due.title}</p>
+        {!mine && payer && <p className="text-sm font-semibold">Của: {payer}</p>}
         <p className="font-display text-4xl font-bold text-brand-red">{formatVND(due.amount)}</p>
         <div className="mt-1">
-          {due.status === "paid" && <Badge tone="green">Đã thanh toán</Badge>}
-          {due.status === "pending" && <Badge tone="yellow">Chờ admin xác nhận</Badge>}
-          {due.status === "unpaid" && <Badge tone="red">Chưa thanh toán</Badge>}
+          {due.status === "paid" && <Badge tone="green">{isFund ? "Đã đóng quỹ" : "Đã thanh toán"}</Badge>}
+          {due.status === "pending" && <Badge tone="yellow">Chờ đội trưởng/admin xác nhận</Badge>}
+          {due.status === "unpaid" && <Badge tone="red">{isFund ? "Chưa đóng quỹ" : "Chưa thanh toán"}</Badge>}
         </div>
 
-        {due.status !== "paid" &&
+        {showQr &&
           (ready ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -87,14 +97,43 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
               <Alert tone="yellow">Admin chưa cài đặt tài khoản nhận tiền. Vui lòng liên hệ admin.</Alert>
             </div>
           ))}
-      </Card>
 
-      {due.status === "unpaid" && due.member_id === me.id && (
-        <ActionForm action={reportPaid} className="mt-4">
-          <input type="hidden" name="due_id" value={due.id} />
-          <SubmitButton className="w-full">Tôi đã chuyển khoản</SubmitButton>
-        </ActionForm>
-      )}
+        {/* Bước 1: người đóng tự báo đã chuyển */}
+        {due.status === "unpaid" && mine && (
+          <ActionForm action={reportPaid} className="mt-4">
+            <input type="hidden" name="due_id" value={due.id} />
+            <SubmitButton className="w-full">
+              <CircleCheck className="size-4" /> {isFund ? "Đã đóng quỹ" : "Đã đóng tiền"}
+            </SubmitButton>
+            <p className="mt-1.5 text-xs text-muted">Bấm sau khi chuyển khoản xong. Đội trưởng/admin sẽ kiểm tra và xác nhận.</p>
+          </ActionForm>
+        )}
+        {due.status === "pending" && mine && !mod && (
+          <p className="mt-4 text-sm text-muted">Bạn đã báo đóng. Khoản này hoàn tất khi đội trưởng/admin xác nhận.</p>
+        )}
+
+        {/* Bước 2: đội trưởng / admin xác nhận đã nhận tiền */}
+        {due.status === "pending" && mod && (
+          <div className="mt-4 space-y-2">
+            <p className="text-sm text-muted">
+              {mine ? "Bạn" : payer || "Người này"} đã báo chuyển khoản
+              {due.reported_at && <> lúc {formatDateTime(due.reported_at)}</>}. Kiểm tra tài khoản với nội dung <b>SINNO {due.code}</b>.
+            </p>
+            <ActionForm action={confirmDue}>
+              <input type="hidden" name="due_id" value={due.id} />
+              <SubmitButton className="w-full">
+                <CircleCheck className="size-4" /> {isFund ? "Xác nhận đóng quỹ" : "Xác nhận đã thu"}
+              </SubmitButton>
+            </ActionForm>
+            <ActionForm action={rejectReport}>
+              <input type="hidden" name="due_id" value={due.id} />
+              <SubmitButton className="w-full" variant="ghost" confirm="Chưa thấy tiền về? Khoản này sẽ trở về chưa đóng và người đóng được báo lại.">
+                Chưa nhận được tiền
+              </SubmitButton>
+            </ActionForm>
+          </div>
+        )}
+      </Card>
     </Narrow>
   );
 }

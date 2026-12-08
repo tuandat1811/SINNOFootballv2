@@ -28,35 +28,64 @@ function setupVapid() {
 export async function notify(target: Target, payload: Payload, opts: { excludeUserId?: string } = {}) {
   try {
     if (!process.env.SUPABASE_SECRET_KEY) return;
-    const admin = createAdminClient();
-
     let userIds: string[];
     if (Array.isArray(target)) {
       userIds = target;
     } else {
-      let q = admin.from("profiles").select("id").eq("status", "active");
+      let q = createAdminClient().from("profiles").select("id").eq("status", "active");
       if (target === "mods") q = q.in("role", ["admin", "captain"]);
       if (target === "admins") q = q.eq("role", "admin");
       const { data } = await q;
       userIds = (data ?? []).map((r) => r.id as string);
     }
-    userIds = [...new Set(userIds)].filter((id) => id && id !== opts.excludeUserId);
-    if (userIds.length === 0) return;
-
-    await admin.from("notifications").insert(
-      userIds.map((user_id) => ({ user_id, title: payload.title, body: payload.body ?? null, url: payload.url ?? null })),
+    await deliver(
+      [...new Set(userIds)].filter((id) => id && id !== opts.excludeUserId).map((userId) => ({ userId, payload })),
     );
+  } catch (e) {
+    console.error("notify failed", e);
+  }
+}
 
-    if (!setupVapid()) return;
-    const { data: subs } = await admin
-      .from("push_subscriptions")
-      .select("id, endpoint, p256dh, auth")
-      .in("user_id", userIds);
+/**
+ * Gửi mỗi người một thông báo riêng (vd. link thẳng tới trang thanh toán khoản của chính họ).
+ * Không bao giờ throw.
+ */
+export async function notifyEach(entries: { userId: string; payload: Payload }[]) {
+  try {
+    if (!process.env.SUPABASE_SECRET_KEY) return;
+    await deliver(entries.filter((e) => e.userId));
+  } catch (e) {
+    console.error("notify failed", e);
+  }
+}
 
-    const message = JSON.stringify({ title: payload.title, body: payload.body ?? "", url: payload.url ?? "/" });
-    const expired: string[] = [];
-    await Promise.all(
-      (subs ?? []).map(async (s) => {
+async function deliver(entries: { userId: string; payload: Payload }[]) {
+  if (entries.length === 0) return;
+  const admin = createAdminClient();
+  await admin.from("notifications").insert(
+    entries.map(({ userId, payload }) => ({
+      user_id: userId,
+      title: payload.title,
+      body: payload.body ?? null,
+      url: payload.url ?? null,
+    })),
+  );
+
+  if (!setupVapid()) return;
+  const { data: subs } = await admin
+    .from("push_subscriptions")
+    .select("id, user_id, endpoint, p256dh, auth")
+    .in("user_id", [...new Set(entries.map((e) => e.userId))]);
+
+  const messages = new Map<string, string[]>();
+  for (const { userId, payload } of entries) {
+    const msg = JSON.stringify({ title: payload.title, body: payload.body ?? "", url: payload.url ?? "/" });
+    messages.set(userId, [...(messages.get(userId) ?? []), msg]);
+  }
+  const expired: string[] = [];
+  await Promise.all(
+    (subs ?? []).flatMap((s) =>
+      (messages.get(s.user_id) ?? []).map(async (message) => {
         try {
           await sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
@@ -68,9 +97,7 @@ export async function notify(target: Target, payload: Payload, opts: { excludeUs
           if (code === 404 || code === 410) expired.push(s.id);
         }
       }),
-    );
-    if (expired.length) await admin.from("push_subscriptions").delete().in("id", expired);
-  } catch (e) {
-    console.error("notify failed", e);
-  }
+    ),
+  );
+  if (expired.length) await admin.from("push_subscriptions").delete().in("id", [...new Set(expired)]);
 }

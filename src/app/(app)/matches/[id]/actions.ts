@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { requireActive, requireMod } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notify } from "@/lib/notify";
+import { notify, notifyEach } from "@/lib/notify";
 import { must, safe } from "@/lib/safe-action";
 import { formatDateTime, formatVND, isPast, vnLocalToISO } from "@/lib/format";
 import type { ActionResult } from "@/lib/action-result";
@@ -90,15 +90,23 @@ export async function setGuestFee(_: ActionResult, fd: FormData): Promise<Action
     if (amount > 0) {
       const { data: rows } = await supabase
         .from("dues")
-        .select("member_id")
+        .select("id, member_id, guest_name")
         .eq("match_id", match_id)
         .eq("kind", "guest")
         .eq("status", "unpaid")
         .not("member_id", "is", null);
-      const ids = (rows ?? []).map((r) => r.member_id as string);
-      if (ids.length) {
+      if (rows?.length) {
         after(() =>
-          notify(ids, { title: "💰 Phí khách đã được chốt", body: `Phí cho khách bạn mời: ${formatVND(amount)}/người.`, url: "/fund" }),
+          notifyEach(
+            rows.map((r) => ({
+              userId: r.member_id as string,
+              payload: {
+                title: "💰 Phí khách đã được chốt",
+                body: `Phí cho ${r.guest_name ?? "khách"} bạn mời: ${formatVND(amount)}. Bấm để mở mã QR.`,
+                url: `/fund/pay/${r.id}`,
+              },
+            })),
+          ),
         );
       }
     }
