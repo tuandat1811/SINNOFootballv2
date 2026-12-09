@@ -24,7 +24,8 @@ export interface Profile {
 export const PROFILE_COLUMNS =
   "id, full_name, nickname, phone, avatar_url, position, shirt_number, role, status, is_core, created_at";
 
-export const DEFAULT_SKILL = 5;
+/** Điểm trình độ mặc định (thang 1–5 sao) */
+export const DEFAULT_SKILL = 3;
 
 export interface Proposal {
   id: string;

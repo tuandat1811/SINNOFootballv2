@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Avatar, Card, Field, Input, Narrow, PageTitle, Select } from "@/components/ui";
+import { Avatar, Card, Field, Narrow, PageTitle, Select, StarInput } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSkills } from "@/lib/skills";
@@ -50,9 +50,11 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
               <option value="rejected">Từ chối</option>
             </Select>
           </Field>
-          <Field label="Điểm trình độ (1–10)">
-            <Input name="skill" type="number" min={1} max={10} defaultValue={skills.get(m.id) ?? DEFAULT_SKILL} />
-          </Field>
+          <StarInput
+            name="skill"
+            defaultValue={skills.get(m.id) ?? DEFAULT_SKILL}
+            hint="Dùng để chia đội cân bằng. Chỉ admin và đội trưởng xem được."
+          />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="is_core" defaultChecked={m.is_core} className="size-4 accent-brand-red" />
             Thành viên chính thức (mặc định được chọn khi báo đóng quỹ)

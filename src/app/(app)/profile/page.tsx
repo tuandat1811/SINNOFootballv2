@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/action-form";
 import { PushToggle } from "@/components/push-toggle";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Button, Card, Columns, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
+import { Badge, Button, Card, Columns, Field, Input, Main, PageTitle, SectionTitle, Select, Side, Stars } from "@/components/ui";
 import { requireActive } from "@/lib/auth";
 import { getSkills } from "@/lib/skills";
 import { POSITIONS, ROLE_LABEL } from "@/lib/types";
@@ -28,7 +28,7 @@ export default async function ProfilePage() {
         <div className="flex flex-wrap justify-center gap-1.5">
           <Badge tone={me.role === "member" ? "gray" : "red"}>{ROLE_LABEL[me.role]}</Badge>
           <Badge tone={me.is_core ? "navy" : "gray"}>{me.is_core ? "Thành viên chính thức" : "Thành viên vãng lai"}</Badge>
-          {mySkill != null && <Badge tone="yellow">Trình độ {mySkill}/10</Badge>}
+          {mySkill != null && <Stars value={mySkill} />}
         </div>
       </Card>
 

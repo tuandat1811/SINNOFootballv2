@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Avatar, Badge, Card, PageTitle, PositionBadge } from "@/components/ui";
+import { Avatar, Badge, Card, PageTitle, PositionBadge, Stars } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSkills } from "@/lib/skills";
@@ -49,7 +49,7 @@ export default async function MembersPage() {
                   {m.shirt_number != null && (
                     <span className="font-display text-2xl font-bold text-accent/30">#{m.shirt_number}</span>
                   )}
-                  {mod && skills.has(m.id) && <Badge tone="yellow">{skills.get(m.id)}</Badge>}
+                  {mod && skills.has(m.id) && <Stars value={skills.get(m.id)!} />}
                 </Link>
               ))}
             </Card>

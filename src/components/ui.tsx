@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import Image from "next/image";
+import { Star } from "lucide-react";
 import { initials } from "@/lib/format";
 
 export function cn(...c: (string | false | null | undefined)[]) {
@@ -174,4 +175,59 @@ export function Side({ children }: { children: ReactNode }) {
 /** Giới hạn bề rộng cho trang đọc/biểu mẫu đơn giản */
 export function Narrow({ children }: { children: ReactNode }) {
   return <div className="mx-auto max-w-xl">{children}</div>;
+}
+
+/** Điểm trình độ dạng sao (1–5). */
+export function Stars({ value, className }: { value: number; className?: string }) {
+  const n = Math.max(0, Math.min(5, Math.round(value)));
+  return (
+    <span className={cn("inline-flex items-center gap-px", className)} role="img" aria-label={`${n}/5 sao`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star key={i} className={cn("size-3.5", i <= n ? "fill-brand-yellow text-brand-yellow" : "text-line")} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Chọn điểm 1–5 sao trong form (name gửi đi là số 1–5).
+ * Radio thuần + CSS: không cần state, nên form.reset() và defaultValue đổi sau khi lưu đều đúng.
+ * Sao xếp ngược (5→1) với flex-row-reverse để "~ label" tô sáng các sao nằm bên trái sao được chọn.
+ * Radio nằm trong label (không dùng id) nên nhiều ô chọn sao trên cùng trang không lẫn nhau.
+ */
+export function StarInput({
+  name,
+  defaultValue,
+  label = "Trình độ",
+  hint,
+}: {
+  name: string;
+  defaultValue: number;
+  label?: string;
+  hint?: string;
+}) {
+  // Không đặt trong <Field>: Field là <label>, lồng label sẽ khiến bấm vào tiêu đề tự chọn 5 sao
+  return (
+    <fieldset>
+      <legend className="mb-1 block text-sm font-medium text-fg">{label}</legend>
+      <div
+        className={cn(
+          "inline-flex h-11 flex-row-reverse items-center justify-end gap-0.5",
+          "[&>label]:cursor-pointer [&>label]:rounded [&>label]:p-0.5 [&>label]:text-line [&>label]:transition-colors",
+          "[&>label:has(input:checked)]:text-brand-yellow [&>label:has(input:checked)~label]:text-brand-yellow",
+          "[&:hover>label]:!text-line [&>label:hover]:!text-brand-yellow [&>label:hover~label]:!text-brand-yellow",
+          "[&>label:has(input:focus-visible)]:ring-2 [&>label:has(input:focus-visible)]:ring-accent",
+        )}
+      >
+        {[5, 4, 3, 2, 1].map((i) => (
+          <label key={i} title={`${i} sao`}>
+            <input type="radio" name={name} value={i} defaultChecked={i === defaultValue} className="sr-only" />
+            <Star className="size-7 fill-current" aria-hidden />
+            <span className="sr-only">{i} sao</span>
+          </label>
+        ))}
+      </div>
+      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+    </fieldset>
+  );
 }

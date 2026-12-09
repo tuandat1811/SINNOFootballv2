@@ -9,7 +9,7 @@ import { notify, notifyEach } from "@/lib/notify";
 import { must, safe } from "@/lib/safe-action";
 import { formatDateTime, formatVND, isPast, vnLocalToISO } from "@/lib/format";
 import type { ActionResult } from "@/lib/action-result";
-import type { Teams } from "@/lib/types";
+import { DEFAULT_SKILL, type Teams } from "@/lib/types";
 
 const refresh = (id: string) => {
   revalidatePath(`/matches/${id}`);
@@ -58,7 +58,7 @@ export async function addGuest(_: ActionResult, fd: FormData): Promise<ActionRes
         p_name: name,
         p_invited_by: String(fd.get("invited_by") ?? "") || null,
         p_position: String(fd.get("position") ?? ""),
-        p_skill: Number(fd.get("skill") || 5),
+        p_skill: Math.max(1, Math.min(5, Math.round(Number(fd.get("skill") || DEFAULT_SKILL)))),
       }),
     );
     refresh(match_id);

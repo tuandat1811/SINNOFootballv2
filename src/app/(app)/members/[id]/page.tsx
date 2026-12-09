@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Phone } from "lucide-react";
-import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge } from "@/components/ui";
+import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge, Stars } from "@/components/ui";
 import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
@@ -54,7 +54,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
           </div>
           <div className="rounded-xl bg-canvas py-2">
             <dt className="text-xs text-muted">{mod ? "Trình độ" : "Tham gia"}</dt>
-            <dd className="font-semibold">{mod ? (skill != null ? `${skill}/10` : "—") : formatDate(m.created_at)}</dd>
+            <dd className="font-semibold">{mod ? (skill != null ? <Stars value={skill} /> : "—") : formatDate(m.created_at)}</dd>
           </div>
         </dl>
         {m.phone && (

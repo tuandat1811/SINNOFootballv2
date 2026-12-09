@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side } from "@/components/ui";
+import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side, StarInput } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
-import { POSITIONS } from "@/lib/types";
+import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
 import { addGuest, deleteMatch, removeGuest, setAttendance, setGuestFee, setMatchStatus, updateMatch } from "./actions";
 import { getMatchData } from "./data";
 
@@ -253,9 +253,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                     ))}
                   </Select>
                 </Field>
-                <Field label="Trình độ (1–10)">
-                  <Input name="skill" type="number" min={1} max={10} defaultValue={5} />
-                </Field>
+                <StarInput name="skill" defaultValue={DEFAULT_SKILL} />
               </div>
               <SubmitButton className="w-full" variant="navy">
                 <UserPlus className="size-4" /> Thêm khách

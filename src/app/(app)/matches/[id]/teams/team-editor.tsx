@@ -193,7 +193,7 @@ function PlayerChip({ p, selected, onTap }: { p: Player; selected: boolean; onTa
           {p.name}
           {p.kind === "g" && <span className={cn("text-[10px]", selected ? "text-white/70" : "text-muted")}> (K)</span>}
         </span>
-        <span className={cn("text-xs font-semibold", selected ? "text-brand-yellow" : "text-muted")}>{p.skill}</span>
+        <span className={cn("text-xs font-semibold", selected ? "text-brand-yellow" : "text-muted")}>{p.skill}★</span>
       </button>
     </li>
   );

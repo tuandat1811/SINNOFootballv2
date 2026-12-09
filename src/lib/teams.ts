@@ -19,7 +19,7 @@ export const slotKey = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`;
  *    lần lượt cho vào đội đang có tổng điểm thấp hơn, đảm bảo số người chênh lệch tối đa 1.
  * 3. Thử hoán đổi từng cặp để giảm chênh lệch tổng điểm.
  */
-export function autoSplit(players: Player[], randomness = 1.2): Teams {
+export function autoSplit(players: Player[], randomness = 0.6): Teams {
   const shuffled = [...players].sort(() => Math.random() - 0.5);
   const gks = shuffled.filter((p) => p.position === "GK").sort((a, b) => b.skill - a.skill);
   const rest = shuffled
