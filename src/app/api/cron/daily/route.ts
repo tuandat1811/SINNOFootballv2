@@ -98,8 +98,12 @@ export async function GET(req: NextRequest) {
       const propIds = (props ?? []).map((p) => p.id as string);
       if (propIds.length === 0) continue; // chưa có khung giờ nào để vote
 
-      const { data: votes } = await admin.from("proposal_votes").select("user_id").in("proposal_id", propIds);
-      const voted = new Set((votes ?? []).map((v) => v.user_id as string));
+      const [{ data: votes }, { data: skips }] = await Promise.all([
+        admin.from("proposal_votes").select("user_id").in("proposal_id", propIds),
+        admin.from("vote_round_skips").select("user_id").eq("round_id", r.id),
+      ]);
+      // Người đã báo "Không đá được" cũng tính là đã trả lời
+      const voted = new Set([...(votes ?? []), ...(skips ?? [])].map((v) => v.user_id as string));
       const missing = activeIds.filter((id) => !voted.has(id));
       if (missing.length) {
         await notify(missing, {

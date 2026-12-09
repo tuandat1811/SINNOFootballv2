@@ -68,7 +68,7 @@ export async function toggleVote(_: ActionResult, fd: FormData): Promise<ActionR
     // Kiểm tra trước để báo lỗi dễ hiểu (RLS vẫn chặn ở database)
     const { data: p } = await supabase
       .from("proposals")
-      .select("status, vote_rounds(deadline)")
+      .select("status, round_id, vote_rounds(deadline)")
       .eq("id", proposal_id)
       .maybeSingle();
     if (!p || p.status !== "open") return { error: "Khung giờ này không còn mở để vote" };
@@ -91,7 +91,45 @@ export async function toggleVote(_: ActionResult, fd: FormData): Promise<ActionR
     } else if (wantVoted && !existing) {
       must(await supabase.from("proposal_votes").insert({ proposal_id, user_id: me.id }));
     }
+    // Vote một khung giờ nghĩa là đá được → bỏ "Không đá được" của đợt đó (nếu có)
+    if (wantVoted && p.round_id) {
+      must(await supabase.from("vote_round_skips").delete().eq("round_id", p.round_id).eq("user_id", me.id));
+    }
     revalidatePath("/schedule");
+    revalidatePath("/");
+  });
+}
+
+/** Bật / tắt "Không đá được" cho một đợt vote. Bật thì bỏ hết vote khung giờ của mình trong đợt. */
+export async function toggleSkip(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await requireActive();
+    const round_id = String(fd.get("round_id"));
+    const supabase = await createClient();
+    const { data: r } = await supabase.from("vote_rounds").select("deadline").eq("id", round_id).maybeSingle();
+    if (!r) return { error: "Không tìm thấy đợt vote" };
+    if (new Date(r.deadline).getTime() <= Date.now()) {
+      revalidatePath("/schedule");
+      return { error: "Đợt vote đã hết hạn" };
+    }
+    // Đọc trạng thái thật thay vì tin form (trang cũ / bấm 2 lần)
+    const { data: existing } = await supabase
+      .from("vote_round_skips")
+      .select("round_id")
+      .eq("round_id", round_id)
+      .eq("user_id", me.id)
+      .maybeSingle();
+    const wantSkip = fd.get("skipped") !== "1";
+    if (!wantSkip && existing) {
+      must(await supabase.from("vote_round_skips").delete().eq("round_id", round_id).eq("user_id", me.id));
+    } else if (wantSkip) {
+      if (!existing) must(await supabase.from("vote_round_skips").insert({ round_id, user_id: me.id }));
+      const { data: props } = await supabase.from("proposals").select("id").eq("round_id", round_id);
+      const ids = (props ?? []).map((x) => x.id as string);
+      if (ids.length) must(await supabase.from("proposal_votes").delete().eq("user_id", me.id).in("proposal_id", ids));
+    }
+    revalidatePath("/schedule");
+    revalidatePath("/");
   });
 }
 
@@ -176,18 +214,34 @@ export async function createRound(_: ActionResult, fd: FormData): Promise<Action
     if (!local) return { error: "Chọn hạn chót" };
     const deadline = vnLocalToISO(local);
     if (new Date(deadline).getTime() <= Date.now()) return { error: "Hạn chót phải ở tương lai" };
+    // Các khung giờ nhập sẵn khi mở đợt (bỏ ô trống, bỏ trùng)
+    const slots = [...new Set(fd.getAll("slots").map(String).filter(Boolean))].map(vnLocalToISO).sort();
+    if (slots.some((s) => new Date(s).getTime() < Date.now())) return { error: "Khung giờ phải ở tương lai" };
+    const location = String(fd.get("location") ?? "").trim() || null;
     const supabase = await createClient();
-    must(await supabase.from("vote_rounds").insert({ title, deadline, created_by: me.id }));
+    const { data: round } = must(
+      await supabase.from("vote_rounds").insert({ title, deadline, created_by: me.id }).select("id").single(),
+    );
+    if (slots.length) {
+      const res = await supabase
+        .from("proposals")
+        .insert(slots.map((starts_at) => ({ starts_at, location, created_by: me.id, round_id: round!.id })));
+      if (res.error) {
+        // Không để lại đợt vote rỗng khi thêm khung giờ lỗi
+        await supabase.from("vote_rounds").delete().eq("id", round!.id);
+        throw new Error(res.error.message);
+      }
+    }
     after(() =>
       notify("all-active", {
         title: `🗳️ Mở vote: ${title}`,
-        body: `Hạn chót ${formatDateTime(deadline)}. Vào chọn khung giờ bạn đá được nhé!`,
+        body: `${slots.length ? `${slots.length} khung giờ · ` : ""}Hạn chót ${formatDateTime(deadline)}. Vào chọn khung giờ bạn đá được nhé!`,
         url: "/schedule",
       }),
     );
     revalidatePath("/schedule");
     revalidatePath("/");
-    return { ok: true };
+    return { ok: slots.length ? `Đã mở đợt vote với ${slots.length} khung giờ` : "Đã mở đợt vote" };
   });
 }
 

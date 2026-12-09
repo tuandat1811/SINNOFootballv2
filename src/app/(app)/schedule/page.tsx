@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, ChevronRight, Clock, Lock, MapPin, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Clock, Lock, Plus, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Avatar, Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
+import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { deadlineLabel, formatDateTime, formatTime, formatWeekdayDate, hoursAgoISO, isoToVnLocal, isPast } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Match, Profile, Proposal, VoteRound } from "@/lib/types";
-import { chooseProposal, createProposal, createRound, deleteProposal, deleteRound, toggleVote, updateRound } from "./actions";
+import { createProposal, createRound, deleteRound, updateRound } from "./actions";
+import { SlotsInput } from "./slots-input";
+import { VotePoll, type PollOption, type PollPerson } from "./vote-poll";
 
 export const metadata: Metadata = { title: "Lịch đá" };
 
@@ -29,6 +31,7 @@ export default async function SchedulePage() {
     { data: pastData },
     { data: myAtt },
     { data: roundsData },
+    { data: skipsData },
   ] = await Promise.all([
     supabase.from("proposals").select("*").eq("status", "open").gte("starts_at", nowIso).order("starts_at"),
     supabase.from("proposal_votes").select("proposal_id, user_id"),
@@ -38,6 +41,7 @@ export default async function SchedulePage() {
     supabase.from("match_attendance").select("match_id, status").eq("user_id", me.id),
     // đợt còn hạn + đợt vừa hết hạn trong 3 ngày (để admin còn chốt lịch)
     supabase.from("vote_rounds").select("*").gte("deadline", hoursAgoISO(72)).order("deadline"),
+    supabase.from("vote_round_skips").select("round_id, user_id"),
   ]);
 
   const proposals = (proposalsData ?? []) as Proposal[];
@@ -54,13 +58,31 @@ export default async function SchedulePage() {
   const people = new Map(((profilesData ?? []) as Person[]).map((p) => [p.id, p]));
   const votesBy = new Map<string, string[]>();
   for (const v of votesData ?? []) votesBy.set(v.proposal_id, [...(votesBy.get(v.proposal_id) ?? []), v.user_id]);
+  const skipsBy = new Map<string, string[]>();
+  for (const s of skipsData ?? []) skipsBy.set(s.round_id, [...(skipsBy.get(s.round_id) ?? []), s.user_id]);
+  const toPerson = (uid: string): PollPerson[] => {
+    const u = people.get(uid);
+    return u ? [{ id: u.id, name: u.nickname || u.full_name, avatar: u.avatar_url }] : [];
+  };
+  const toOptions = (list: Proposal[]): PollOption[] =>
+    list.map((p) => {
+      const creator = p.created_by ? people.get(p.created_by) : null;
+      const day = formatWeekdayDate(p.starts_at).replace(",", ""); // "thứ sáu 19/12"
+      return {
+        id: p.id,
+        label: `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${formatTime(p.starts_at)}`,
+        sub: [p.location, p.note, creator && `đề xuất bởi ${creator.nickname || creator.full_name}`].filter(Boolean).join(" · ") || null,
+        confirmText: `Chốt lịch ${formatDateTime(p.starts_at)}?`,
+        voters: (votesBy.get(p.id) ?? []).flatMap(toPerson),
+        canDelete: mod || p.created_by === me.id,
+      };
+    });
   const attMap = new Map((myAtt ?? []).map((a) => [a.match_id, a.status as string]));
   const upcoming = (upcomingData ?? []) as Match[];
   const past = (pastData ?? []) as Match[];
   const openRounds = rounds.filter((r) => !isPast(r.deadline));
 
   const loose = proposals.filter((p) => !p.round_id);
-  const ctx = { me, mod, people, votesBy };
 
   return (
     <>
@@ -90,12 +112,13 @@ export default async function SchedulePage() {
           <div className="space-y-6">
             {rounds.map((r) => {
               const list = proposals.filter((p) => p.round_id === r.id);
-              const voters = new Set(list.flatMap((p) => votesBy.get(p.id) ?? []));
+              const skippers = skipsBy.get(r.id) ?? [];
+              const voters = new Set([...list.flatMap((p) => votesBy.get(p.id) ?? []), ...skippers]);
               const expired = isPast(r.deadline);
               const iVoted = voters.has(me.id);
               return (
                 <section key={r.id}>
-                  <Card className={cn("mb-3", expired ? "bg-canvas" : "border-l-4 border-l-brand-red")}>
+                  <Card className={cn(expired ? "bg-canvas" : "border-l-4 border-l-brand-red")}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-display text-lg font-bold">{r.title}</p>
@@ -116,8 +139,24 @@ export default async function SchedulePage() {
                     </div>
                     <p className="mt-2 text-sm">
                       <b>{voters.size}</b>
-                      <span className="text-muted">/{people.size} thành viên đã vote</span>
+                      <span className="text-muted">/{people.size} thành viên đã trả lời</span>
+                      {!expired && list.length > 0 && <span className="text-muted"> · chạm để chọn, chọn được nhiều khung giờ</span>}
                     </p>
+                    <div className="mt-3">
+                      {list.length === 0 && (
+                        <p className="mb-2 rounded-xl border border-dashed border-line px-3 py-4 text-center text-sm text-muted">
+                          {expired ? "Đợt này không có khung giờ nào." : "Chưa có khung giờ nào – hãy đề xuất!"}
+                        </p>
+                      )}
+                      <VotePoll
+                        options={toOptions(list)}
+                        meId={me.id}
+                        mod={mod}
+                        locked={expired}
+                        roundId={r.id}
+                        skippers={skippers.flatMap(toPerson)}
+                      />
+                    </div>
                     {mod && (
                       <details className="mt-2 text-sm">
                         <summary className="cursor-pointer text-muted">Sửa hạn chót / xoá đợt</summary>
@@ -144,19 +183,19 @@ export default async function SchedulePage() {
                       </details>
                     )}
                   </Card>
-                  {list.length === 0 ? (
-                    <Empty>{expired ? "Đợt này không có khung giờ nào." : "Chưa có khung giờ nào – hãy đề xuất!"}</Empty>
-                  ) : (
-                    <ProposalGrid list={list} locked={expired} {...ctx} />
-                  )}
                 </section>
               );
             })}
 
             {loose.length > 0 && (
               <section>
-                {rounds.length > 0 && <p className="mb-2 text-sm font-semibold text-muted">Đề xuất khác (không có hạn chót)</p>}
-                <ProposalGrid list={loose} locked={false} {...ctx} />
+                <Card>
+                  <p className="font-display text-lg font-bold">Đề xuất khác</p>
+                  <p className="text-sm text-muted">Không thuộc đợt vote nào, không có hạn chót</p>
+                  <div className="mt-3">
+                    <VotePoll options={toOptions(loose)} meId={me.id} mod={mod} locked={false} />
+                  </div>
+                </Card>
               </section>
             )}
           </div>
@@ -174,6 +213,10 @@ export default async function SchedulePage() {
                   </Field>
                   <Field label="Hạn chót vote" hint="Thành viên chưa vote sẽ được nhắc lúc 8h sáng, 2 ngày và 1 ngày trước hạn chót.">
                     <Input name="deadline" type="datetime-local" required />
+                  </Field>
+                  <SlotsInput />
+                  <Field label="Sân (áp dụng cho các khung giờ trên)">
+                    <Input name="location" placeholder="Không bắt buộc" />
                   </Field>
                   <SubmitButton className="w-full">Mở đợt vote</SubmitButton>
                 </ActionForm>
@@ -230,102 +273,6 @@ export default async function SchedulePage() {
         </Side>
       </Columns>
     </>
-  );
-}
-
-function ProposalGrid({
-  list,
-  locked,
-  me,
-  mod,
-  people,
-  votesBy,
-}: {
-  list: Proposal[];
-  locked: boolean;
-  me: Profile;
-  mod: boolean;
-  people: Map<string, Person>;
-  votesBy: Map<string, string[]>;
-}) {
-  const maxVotes = Math.max(0, ...list.map((p) => votesBy.get(p.id)?.length ?? 0));
-  return (
-    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-      {list.map((p) => {
-        const voters = votesBy.get(p.id) ?? [];
-        const voted = voters.includes(me.id);
-        const leading = voters.length > 0 && voters.length === maxVotes;
-        const creator = p.created_by ? people.get(p.created_by) : null;
-        return (
-          <Card key={p.id} className={cn(leading && "ring-2 ring-brand-yellow")}>
-            <div className="flex items-start gap-3">
-              <div className="flex w-14 shrink-0 items-center justify-center rounded-xl bg-brand-navy py-2.5 text-white">
-                <span className="font-display text-xl font-bold leading-none">{formatTime(p.starts_at)}</span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold capitalize">{formatWeekdayDate(p.starts_at)}</p>
-                {p.location && (
-                  <p className="flex items-center gap-1 text-sm text-muted">
-                    <MapPin className="size-3.5" /> {p.location}
-                  </p>
-                )}
-                {p.note && <p className="mt-0.5 text-sm text-muted">{p.note}</p>}
-                <p className="mt-1 text-xs text-muted">Đề xuất bởi {creator?.nickname || creator?.full_name || "—"}</p>
-              </div>
-              {leading && <Badge tone="yellow">Dẫn đầu</Badge>}
-            </div>
-
-            <div className="mt-3 flex items-center gap-2">
-              <div className="flex -space-x-2">
-                {voters.slice(0, 6).map((uid) => {
-                  const u = people.get(uid);
-                  return u ? <Avatar key={uid} name={u.full_name} url={u.avatar_url} size={28} /> : null;
-                })}
-              </div>
-              <span className="text-sm text-muted">{voters.length} vote</span>
-              {locked ? (
-                <span className="ml-auto text-sm text-muted">{voted ? "✓ Bạn đã vote" : "Hết hạn vote"}</span>
-              ) : (
-                <ActionForm action={toggleVote} className="ml-auto">
-                  <input type="hidden" name="proposal_id" value={p.id} />
-                  <input type="hidden" name="voted" value={voted ? "1" : "0"} />
-                  <SubmitButton size="sm" variant={voted ? "navy" : "secondary"}>
-                    {voted ? (
-                      <>
-                        <Check className="size-4" /> Đã vote
-                      </>
-                    ) : (
-                      "Vote"
-                    )}
-                  </SubmitButton>
-                </ActionForm>
-              )}
-            </div>
-
-            {(mod || p.created_by === me.id) && (
-              <div className="mt-3 flex justify-end gap-2 border-t border-line pt-3">
-                {!locked && (
-                  <ActionForm action={deleteProposal}>
-                    <input type="hidden" name="proposal_id" value={p.id} />
-                    <SubmitButton size="sm" variant="ghost" confirm="Xoá đề xuất này?">
-                      <Trash2 className="size-4" /> Xoá
-                    </SubmitButton>
-                  </ActionForm>
-                )}
-                {mod && (
-                  <ActionForm action={chooseProposal}>
-                    <input type="hidden" name="proposal_id" value={p.id} />
-                    <SubmitButton size="sm" confirm={`Chốt lịch ${formatDateTime(p.starts_at)}?`}>
-                      Chốt lịch này
-                    </SubmitButton>
-                  </ActionForm>
-                )}
-              </div>
-            )}
-          </Card>
-        );
-      })}
-    </div>
   );
 }
 
