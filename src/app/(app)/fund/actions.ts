@@ -163,20 +163,14 @@ export async function addCustomDue(_: ActionResult, fd: FormData): Promise<Actio
     await requireAdmin();
     const title = String(fd.get("title") ?? "").trim();
     const amount = Number(fd.get("amount") || 0);
-    const target = String(fd.get("member_id") ?? "");
+    const picked = [...new Set(fd.getAll("member_ids").map(String).filter(Boolean))];
     if (!title || amount <= 0) return { error: "Nhập nội dung và số tiền" };
-    if (!target) return { error: "Chọn người phải đóng" };
+    if (picked.length === 0) return { error: "Chọn ít nhất 1 người phải đóng" };
     const supabase = await createClient();
-    let ids: string[];
-    if (target === "__core") {
-      const { data } = await supabase.from("profiles").select("id").eq("status", "active").eq("is_core", true);
-      ids = (data ?? []).map((r) => r.id);
-    } else if (target === "__all") {
-      const { data } = await supabase.from("profiles").select("id").eq("status", "active");
-      ids = (data ?? []).map((r) => r.id);
-    } else {
-      ids = [target];
-    }
+    // Chỉ tạo khoản cho người đang hoạt động (bỏ qua id lạ / người vừa bị khoá)
+    const { data: active } = must(await supabase.from("profiles").select("id").in("id", picked).eq("status", "active"));
+    const ids = (active ?? []).map((r) => r.id as string);
+    if (ids.length === 0) return { error: "Chọn ít nhất 1 thành viên đang hoạt động" };
     const { data: rows } = must(
       await supabase
         .from("dues")

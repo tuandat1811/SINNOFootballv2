@@ -1,0 +1,56 @@
+"use client";
+import { useRef } from "react";
+
+type Person = { id: string; full_name: string; is_core: boolean };
+
+/**
+ * Danh sách checkbox chọn người phải đóng (name="member_ids"), kèm nút chọn nhanh.
+ * Checkbox không điều khiển bằng state để form reset sau khi lưu vẫn trả về mặc định.
+ */
+export function MemberChecklist({
+  people,
+  legend,
+  defaultCore = false,
+  hint,
+}: {
+  people: Person[];
+  legend: string;
+  /** true: chọn sẵn thành viên chính thức */
+  defaultCore?: boolean;
+  hint?: string;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const pick = (fn: (core: boolean) => boolean) =>
+    box.current?.querySelectorAll<HTMLInputElement>("input[type=checkbox]").forEach((el) => {
+      el.checked = fn(el.dataset.core === "1");
+    });
+  const btn = "rounded-full bg-canvas px-2.5 py-1 text-xs font-medium hover:bg-line";
+
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        <button type="button" className={btn} onClick={() => pick((core) => core)}>Thành viên chính thức</button>
+        <button type="button" className={btn} onClick={() => pick(() => true)}>Tất cả</button>
+        <button type="button" className={btn} onClick={() => pick(() => false)}>Bỏ chọn</button>
+      </div>
+      <div ref={box} className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto rounded-xl bg-canvas p-2 sm:grid-cols-2">
+        {people.map((p) => (
+          <label key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface">
+            <input
+              type="checkbox"
+              name="member_ids"
+              value={p.id}
+              data-core={p.is_core ? "1" : "0"}
+              defaultChecked={defaultCore && p.is_core}
+              className="size-4 accent-brand-red"
+            />
+            <span className="truncate">{p.full_name}</span>
+            {!p.is_core && <span className="text-xs text-muted">vãng lai</span>}
+          </label>
+        ))}
+      </div>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </fieldset>
+  );
+}

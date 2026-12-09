@@ -9,6 +9,7 @@ import { deadlineLabel, formatDate, formatDateTime, formatVND, hoursAgoISO, isPa
 import { createClient } from "@/lib/supabase/server";
 import type { Due, Expense, FundCollection, Match, Profile } from "@/lib/types";
 import { addCustomDue, addExpense, cancelCollection, confirmDue, createCollection, deleteExpense, markUnpaid } from "./actions";
+import { MemberChecklist } from "./member-checklist";
 
 export const metadata: Metadata = { title: "Quỹ" };
 
@@ -67,6 +68,9 @@ export default async function FundPage() {
   });
   const expenses = (expData ?? []) as Expense[];
   const people = new Map(((profData ?? []) as Profile[]).map((p) => [p.id, p]));
+  const activePeople = [...people.values()]
+    .filter((p) => p.status === "active")
+    .map((p) => ({ id: p.id, full_name: p.full_name, is_core: p.is_core }));
   const income = Number(summary?.total_income ?? 0);
   const expense = Number(summary?.total_expense ?? 0);
   const outstanding = Number(summary?.total_outstanding ?? 0);
@@ -210,21 +214,12 @@ export default async function FundPage() {
                   Số tiền mỗi người: <b>{formatVND(fee)}</b>
                   <span className="text-muted"> (theo mức cài đặt)</span>
                 </p>
-                <fieldset>
-                  <legend className="mb-1 text-sm font-medium">Người phải đóng</legend>
-                  <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto rounded-xl bg-canvas p-2 sm:grid-cols-2">
-                    {[...people.values()]
-                      .filter((p) => p.status === "active")
-                      .map((p) => (
-                        <label key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface">
-                          <input type="checkbox" name="member_ids" value={p.id} defaultChecked={p.is_core} className="size-4 accent-brand-red" />
-                          <span className="truncate">{p.full_name}</span>
-                          {!p.is_core && <span className="text-xs text-muted">vãng lai</span>}
-                        </label>
-                      ))}
-                  </div>
-                  <p className="mt-1 text-xs text-muted">Mặc định chọn sẵn thành viên chính thức.</p>
-                </fieldset>
+                <MemberChecklist
+                  people={activePeople}
+                  legend="Người phải đóng"
+                  defaultCore
+                  hint="Mặc định chọn sẵn thành viên chính thức."
+                />
                 <SubmitButton className="w-full">
                   <Megaphone className="size-4" /> Báo đóng quỹ
                 </SubmitButton>
@@ -309,20 +304,7 @@ export default async function FundPage() {
               <details>
                 <summary className="cursor-pointer font-semibold">Thêm khoản thu khác</summary>
                 <ActionForm action={addCustomDue} resetOnSuccess className="mt-3 space-y-3">
-                  <Field label="Thu của">
-                    <Select name="member_id" required defaultValue="">
-                      <option value="" disabled>— Chọn —</option>
-                      <option value="__core">Tất cả thành viên chính thức</option>
-                      <option value="__all">Tất cả thành viên</option>
-                      {[...people.values()]
-                        .filter((p) => p.status === "active")
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.full_name}
-                          </option>
-                        ))}
-                    </Select>
-                  </Field>
+                  <MemberChecklist people={activePeople} legend="Thu của" hint="Mỗi người được chọn có một khoản riêng." />
                   <Field label="Nội dung">
                     <Input name="title" placeholder="VD: Tiền áo đấu" required />
                   </Field>
