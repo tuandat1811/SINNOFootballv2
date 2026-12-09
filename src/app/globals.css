@@ -67,3 +67,18 @@ body {
 input, select, textarea {
   font-size: 16px; /* tránh iOS tự zoom */
 }
+
+/* iOS Safari tự vẽ ô ngày/giờ theo kiểu riêng: ô trống bị mất chiều cao và viền, ô rộng theo
+   nội dung nên tràn khỏi khung, chữ căn giữa. Đưa về giống ô nhập chữ (cao 44px như py-2.5). */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
