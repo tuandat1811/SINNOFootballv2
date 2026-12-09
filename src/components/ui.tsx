@@ -108,7 +108,11 @@ export function Input(props: ComponentProps<"input">) {
 }
 
 export function Select(props: ComponentProps<"select">) {
-  return <select {...props} className={cn(inputClass, "appearance-auto", props.className)} />;
+  // React chỉ đặt option mặc định của <select> lúc mount, không cập nhật khi defaultValue đổi.
+  // Mà sau khi server action chạy xong, React tự reset form về option mặc định → hiện lại giá trị cũ
+  // (vd. vừa đổi vai trò sang Đội trưởng, bấm Lưu lại nhảy về Thành viên). Đổi key để mount lại theo giá trị mới.
+  const key = props.defaultValue === undefined ? undefined : String(props.defaultValue);
+  return <select key={key} {...props} className={cn(inputClass, "appearance-auto", props.className)} />;
 }
 
 export function Textarea(props: ComponentProps<"textarea">) {
