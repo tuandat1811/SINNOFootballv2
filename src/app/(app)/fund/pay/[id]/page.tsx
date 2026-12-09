@@ -121,6 +121,7 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
             </p>
             <ActionForm action={confirmDue}>
               <input type="hidden" name="due_id" value={due.id} />
+              <input type="hidden" name="from" value="pending" />
               <SubmitButton className="w-full">
                 <CircleCheck className="size-4" /> {isFund ? "Xác nhận đóng quỹ" : "Xác nhận đã thu"}
               </SubmitButton>

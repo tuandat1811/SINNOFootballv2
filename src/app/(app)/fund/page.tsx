@@ -253,8 +253,9 @@ export default async function FundPage() {
                     </p>
                   </Link>
                   <span className="text-sm font-bold">{formatVND(d.amount)}</span>
-                  <ActionForm action={confirmDue} inlineMessage={false}>
+                  <ActionForm action={confirmDue} inlineSuccess={false}>
                     <input type="hidden" name="due_id" value={d.id} />
+                    <input type="hidden" name="from" value="pending" />
                     <SubmitButton size="sm">{d.kind === "fund" ? "Xác nhận đóng quỹ" : "Xác nhận"}</SubmitButton>
                   </ActionForm>
                 </div>
@@ -285,6 +286,7 @@ export default async function FundPage() {
                     {mod && (
                       <ActionForm action={confirmDue}>
                         <input type="hidden" name="due_id" value={d.id} />
+                        <input type="hidden" name="from" value="unpaid" />
                         <SubmitButton size="sm" variant="secondary" confirm={`Đánh dấu "${d.title}" của ${who(d)} là đã thu?`}>
                           Đã thu
                         </SubmitButton>

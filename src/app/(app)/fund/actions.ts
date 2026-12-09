@@ -43,7 +43,11 @@ export async function confirmDue(_: ActionResult, fd: FormData): Promise<ActionR
     const me = await requireMod();
     const supabase = await createClient();
     const id = String(fd.get("due_id"));
-    must(await supabase.rpc("set_due_paid", { p_due_id: id, p_paid: true }));
+    // Trạng thái người bấm đang thấy: database chỉ cập nhật nếu khoản vẫn ở trạng thái đó,
+    // để 2 người thu bấm cùng lúc (hoặc trang cũ) không ghi đè nhau (migration 0007).
+    const from = String(fd.get("from") ?? "");
+    if (from !== "unpaid" && from !== "pending") return { error: "Thiếu trạng thái khoản thu, tải lại trang rồi thử lại" };
+    must(await supabase.rpc("set_due_paid", { p_due_id: id, p_paid: true, p_from: from }));
     const { data } = await supabase.from("dues").select("*").eq("id", id).single();
     const due = data as Due | null;
     if (due?.member_id && due.member_id !== me.id) {
@@ -69,7 +73,7 @@ export async function rejectReport(_: ActionResult, fd: FormData): Promise<Actio
     const { data } = await supabase.from("dues").select("*").eq("id", id).maybeSingle();
     const due = data as Due | null;
     if (!due || due.status !== "pending") return { error: "Khoản này không còn ở trạng thái chờ xác nhận" };
-    must(await supabase.rpc("set_due_paid", { p_due_id: id, p_paid: false }));
+    must(await supabase.rpc("set_due_paid", { p_due_id: id, p_paid: false, p_from: "pending" }));
     if (due.member_id && due.member_id !== me.id) {
       after(() =>
         notify([due.member_id!], {
@@ -88,7 +92,7 @@ export async function markUnpaid(_: ActionResult, fd: FormData): Promise<ActionR
   return safe(async () => {
     await requireMod();
     const supabase = await createClient();
-    must(await supabase.rpc("set_due_paid", { p_due_id: String(fd.get("due_id")), p_paid: false }));
+    must(await supabase.rpc("set_due_paid", { p_due_id: String(fd.get("due_id")), p_paid: false, p_from: "paid" }));
     refresh();
   });
 }
