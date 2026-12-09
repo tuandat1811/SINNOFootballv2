@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isMod, requireActive, requireMod } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { notify } from "@/lib/notify";
+import { notify, notifyEach } from "@/lib/notify";
 import { must, safe } from "@/lib/safe-action";
 import { formatDateTime, vnLocalToISO } from "@/lib/format";
 import type { ActionResult } from "@/lib/action-result";
@@ -190,13 +190,32 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
         .from("match_attendance")
         .insert(votes.map((v) => ({ match_id: matchId, user_id: v.user_id, status: "yes" })));
     }
-    const when = formatDateTime(proposal.starts_at);
+    // Mỗi nhóm một lời nhắn: đã vote khung này / báo "Không đá được" trong đợt / còn lại
+    const [{ data: active }, { data: skips }] = await Promise.all([
+      supabase.from("profiles").select("id").eq("status", "active"),
+      proposal.round_id
+        ? supabase.from("vote_round_skips").select("user_id").eq("round_id", proposal.round_id)
+        : Promise.resolve({ data: [] as { user_id: string }[] }),
+    ]);
+    const voterIds = new Set((votes ?? []).map((v) => v.user_id as string));
+    const skipIds = new Set((skips ?? []).map((s) => s.user_id as string));
+    const title = `✅ ${formatDateTime(proposal.starts_at)}${proposal.location ? " · " + proposal.location : ""}`;
+    const url = `/matches/${matchId}`;
     after(() =>
-      notify("all-active", {
-        title: "✅ Đã chốt lịch đá",
-        body: `${when}${proposal.location ? " · " + proposal.location : ""}. Xác nhận tham gia nhé!`,
-        url: `/matches/${matchId}`,
-      }),
+      notifyEach(
+        (active ?? []).map(({ id }) => ({
+          userId: id as string,
+          payload: {
+            title,
+            url,
+            body: voterIds.has(id)
+              ? "Đã chốt lịch đá! Nếu bận, vào báo vắng nhé."
+              : skipIds.has(id)
+                ? "Đã chốt lịch đá! Hẹn lần sau nhé."
+                : "Đã chốt lịch đá! Nếu rảnh hãy xác nhận tham gia nhé!",
+          },
+        })),
+      ),
     );
     revalidatePath("/schedule");
     revalidatePath("/");
