@@ -202,7 +202,7 @@ export default async function FundPage() {
               </p>
             ) : (
               <ActionForm action={createCollection} resetOnSuccess className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="Tên đợt thu">
                     <Input name="title" placeholder="VD: Quỹ đợt 1 – tháng 12" required />
                   </Field>
@@ -299,7 +299,7 @@ export default async function FundPage() {
       {admin && (
         <>
           <SectionTitle>Công cụ thủ quỹ</SectionTitle>
-          <div className="grid items-start gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
             <Card>
               <details>
                 <summary className="cursor-pointer font-semibold">Thêm khoản thu khác</summary>

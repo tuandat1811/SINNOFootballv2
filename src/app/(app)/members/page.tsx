@@ -25,9 +25,10 @@ export default async function MembersPage() {
   return (
     <>
       <PageTitle action={<Badge tone="navy">{members.length} người</Badge>}>Thành viên</PageTitle>
-      <div className="grid items-start gap-5 md:grid-cols-2">
+      {/* grid-cols-1 = minmax(0,1fr): không có thì cột giãn theo tên dài nhất (truncate) và trang tràn ngang trên điện thoại */}
+      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
         {groups.map((g) => (
-          <section key={g.label}>
+          <section key={g.label} className="min-w-0">
             <h2 className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-muted">
               {g.label} · {g.list.length}
             </h2>
@@ -40,16 +41,16 @@ export default async function MembersPage() {
                       {m.full_name}
                       {m.nickname && <span className="font-normal text-muted"> · {m.nickname}</span>}
                     </p>
-                    <div className="mt-0.5 flex items-center gap-1.5">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       <PositionBadge position={m.position} />
                       {m.role !== "member" && <Badge tone="red">{ROLE_LABEL[m.role]}</Badge>}
                       {!m.is_core && <Badge>Vãng lai</Badge>}
+                      {mod && skills.has(m.id) && <Stars value={skills.get(m.id)!} />}
                     </div>
                   </div>
                   {m.shirt_number != null && (
-                    <span className="font-display text-2xl font-bold text-accent/30">#{m.shirt_number}</span>
+                    <span className="shrink-0 font-display text-2xl font-bold text-accent/30">#{m.shirt_number}</span>
                   )}
-                  {mod && skills.has(m.id) && <Stars value={skills.get(m.id)!} />}
                 </Link>
               ))}
             </Card>
