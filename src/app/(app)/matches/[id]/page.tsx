@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
+import { Check, Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side, StarInput } from "@/components/ui";
@@ -63,20 +64,35 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
       {/* XÁC NHẬN */}
       {!cancelled && !past && (
         <Card className="mt-4">
-          <p className="mb-2 text-sm font-medium">Bạn có tham gia buổi này không?</p>
+          <p className="mb-2 text-sm font-medium">
+            {myStatus === "yes"
+              ? "Bạn đã xác nhận tham gia. Nếu bận, hãy báo vắng nhé."
+              : myStatus === "no"
+                ? "Bạn đã báo vắng buổi này. Rảnh thì bấm tham gia nhé."
+                : "Bạn có tham gia buổi này không?"}
+          </p>
+          {/* Lựa chọn hiện tại hiển thị thành ô trạng thái (không bấm), nút còn lại để đổi ý */}
           <div className="grid grid-cols-2 gap-2">
-            <ActionForm action={setAttendance}>
-              <input type="hidden" name="match_id" value={m.id} />
-              <SubmitButton name="status" value="yes" variant={myStatus === "yes" ? "primary" : "secondary"} className="w-full">
-                ⚽ Tham gia
-              </SubmitButton>
-            </ActionForm>
-            <ActionForm action={setAttendance}>
-              <input type="hidden" name="match_id" value={m.id} />
-              <SubmitButton name="status" value="no" variant={myStatus === "no" ? "navy" : "secondary"} className="w-full">
-                Vắng
-              </SubmitButton>
-            </ActionForm>
+            {myStatus === "yes" ? (
+              <AttendanceChosen tone="green">Đã tham gia</AttendanceChosen>
+            ) : (
+              <ActionForm action={setAttendance}>
+                <input type="hidden" name="match_id" value={m.id} />
+                <SubmitButton name="status" value="yes" variant={myStatus ? "secondary" : "primary"} className="w-full">
+                  ⚽ Tham gia
+                </SubmitButton>
+              </ActionForm>
+            )}
+            {myStatus === "no" ? (
+              <AttendanceChosen tone="gray">Đã báo vắng</AttendanceChosen>
+            ) : (
+              <ActionForm action={setAttendance}>
+                <input type="hidden" name="match_id" value={m.id} />
+                <SubmitButton name="status" value="no" variant="secondary" className="w-full">
+                  {myStatus === "yes" ? "Báo vắng" : "Vắng"}
+                </SubmitButton>
+              </ActionForm>
+            )}
           </div>
         </Card>
       )}
@@ -305,5 +321,19 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
       </Side>
       </Columns>
     </>
+  );
+}
+
+function AttendanceChosen({ tone, children }: { tone: "green" | "gray"; children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className={cn(
+        "flex h-11 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold ring-1",
+        tone === "green" ? "bg-success-soft text-success ring-success/30" : "bg-canvas text-muted ring-line",
+      )}
+    >
+      <Check className="size-4" strokeWidth={3} /> {children}
+    </p>
   );
 }
