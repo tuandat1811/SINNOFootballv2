@@ -1,21 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Phone } from "lucide-react";
-import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge, Stars } from "@/components/ui";
+import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge, SectionTitle, Stars } from "@/components/ui";
 import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
-import { getSkills } from "@/lib/skills";
-import { POSITIONS, PROFILE_COLUMNS, ROLE_LABEL, type Profile } from "@/lib/types";
+import { getSecondaryPositions, getSkills } from "@/lib/skills";
+import { DEFAULT_SKILL, POSITIONS, PROFILE_COLUMNS, ROLE_LABEL, type Profile } from "@/lib/types";
+import { MemberAdminForm } from "./member-admin-form";
 
 export default async function MemberPage({ params }: PageProps<"/members/[id]">) {
   const { id } = await params;
   const me = await requireActive();
   const supabase = await createClient();
   const mod = isMod(me);
-  const [{ data }, skills] = await Promise.all([
+  const admin = isAdmin(me);
+  const [{ data }, skills, secondaryMap] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", id).maybeSingle(),
     mod ? getSkills() : Promise.resolve(new Map<string, number>()),
+    admin ? getSecondaryPositions() : Promise.resolve(new Map()),
   ]);
   if (!data) notFound();
   const m = data as Profile;
@@ -63,12 +66,16 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
             <Phone className="size-4" /> {m.phone}
           </a>
         )}
-        {isAdmin(me) && (
-          <Link href={`/admin/members/${m.id}`} className={buttonClass("navy") + " mt-2 w-full"}>
-            Quản lý thành viên này
-          </Link>
-        )}
       </Card>
+
+      {admin && (
+        <>
+          <SectionTitle id="quan-ly">Quản lý (admin)</SectionTitle>
+          <Card>
+            <MemberAdminForm m={m} skill={skill ?? DEFAULT_SKILL} secondary={secondaryMap.get(m.id) ?? []} />
+          </Card>
+        </>
+      )}
     </Narrow>
   );
 }

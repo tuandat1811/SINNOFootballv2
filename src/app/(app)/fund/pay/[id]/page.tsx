@@ -37,23 +37,22 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
   const ready = settings.bank_bin && settings.bank_account;
   const mine = due.member_id === me.id;
   const mod = isMod(me);
-  const isFund = due.kind === "fund";
   // Người thu mở khoản đang chờ xác nhận của người khác: chỉ cần nút xác nhận, không cần mã QR
   const showQr = due.status === "unpaid" || (due.status === "pending" && (mine || !mod));
 
   return (
     <Narrow>
       <Link href="/fund" className="mb-3 inline-block text-sm text-muted">← Quỹ</Link>
-      <PageTitle>{isFund ? "Đóng quỹ" : "Thanh toán"}</PageTitle>
+      <PageTitle>Thanh toán</PageTitle>
 
       <Card className="text-center">
         <p className="text-sm text-muted">{due.title}</p>
         {!mine && payer && <p className="text-sm font-semibold">Của: {payer}</p>}
         <p className="font-display text-4xl font-bold text-brand-red">{formatVND(due.amount)}</p>
         <div className="mt-1">
-          {due.status === "paid" && <Badge tone="green">{isFund ? "Đã đóng quỹ" : "Đã thanh toán"}</Badge>}
+          {due.status === "paid" && <Badge tone="green">Đã thanh toán</Badge>}
           {due.status === "pending" && <Badge tone="yellow">Chờ đội trưởng/admin xác nhận</Badge>}
-          {due.status === "unpaid" && <Badge tone="red">{isFund ? "Chưa đóng quỹ" : "Chưa thanh toán"}</Badge>}
+          {due.status === "unpaid" && <Badge tone="red">Chưa thanh toán</Badge>}
         </div>
 
         {showQr &&
@@ -103,7 +102,7 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
           <ActionForm action={reportPaid} className="mt-4">
             <input type="hidden" name="due_id" value={due.id} />
             <SubmitButton className="w-full">
-              <CircleCheck className="size-4" /> {isFund ? "Đã đóng quỹ" : "Đã đóng tiền"}
+              <CircleCheck className="size-4" /> Đã đóng tiền
             </SubmitButton>
             <p className="mt-1.5 text-xs text-muted">Bấm sau khi chuyển khoản xong. Đội trưởng/admin sẽ kiểm tra và xác nhận.</p>
           </ActionForm>
@@ -123,7 +122,7 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
               <input type="hidden" name="due_id" value={due.id} />
               <input type="hidden" name="from" value="pending" />
               <SubmitButton className="w-full">
-                <CircleCheck className="size-4" /> {isFund ? "Xác nhận đóng quỹ" : "Xác nhận đã thu"}
+                <CircleCheck className="size-4" /> Xác nhận đã thu
               </SubmitButton>
             </ActionForm>
             <ActionForm action={rejectReport}>

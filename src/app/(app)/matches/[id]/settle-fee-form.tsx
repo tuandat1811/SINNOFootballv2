@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Coins } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Field, Input } from "@/components/ui";
+import { Badge, cn, Field, Input } from "@/components/ui";
 import { MemberChecklist } from "@/app/(app)/fund/member-checklist";
 import { formatVND } from "@/lib/format";
 import { settleMatchFee } from "./actions";
@@ -41,6 +41,7 @@ export function SettleFeeForm({
   guests,
   memberDues,
   defaults,
+  recordedCost,
   settled,
 }: {
   matchId: string;
@@ -50,6 +51,8 @@ export function SettleFeeForm({
   guests: SettleGuest[];
   memberDues: Record<string, { status: DueStatus; amount: number }>;
   defaults: { memberFee: number | null; guestFee: number | null; fundPaid: number; totalCost: number | null };
+  /** Khoản chi đã ghi cho buổi này ở trang Quỹ (tiền sân quỹ đã ứng…) – đã nằm trong tổng chi phí */
+  recordedCost: number;
   settled: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -94,7 +97,8 @@ export function SettleFeeForm({
     .filter((r) => r.amount > 0)
     .sort((a, b) => (names.get(a.id) ?? "").localeCompare(names.get(b.id) ?? "", "vi"));
   const collect = payers.reduce((s, r) => s + r.amount, 0) + selfPay.length * v.guestFee;
-  const balance = v.fundPaid + collect - v.totalCost;
+  // Quỹ chi toàn bộ chi phí buổi, tiền thu từ người đá / khách về lại quỹ → phần quỹ thực chịu
+  const fundShare = v.totalCost - collect;
 
   const headcount = v.picked.size + guests.length;
   const suggestion =
@@ -115,12 +119,20 @@ export function SettleFeeForm({
         <input type="hidden" name="match_id" value={matchId} />
         <div className="grid grid-cols-2 items-end gap-2">
           <Field label="Tổng chi phí (đ)">
-            <Input name="total_cost" type="number" min={0} step={1000} defaultValue={defaults.totalCost ?? ""} placeholder="Tiền sân, nước…" />
+            <Input name="total_cost" type="number" min={recordedCost} step={1000} defaultValue={defaults.totalCost ?? ""} placeholder="Tiền sân, nước…" />
           </Field>
           <Field label="Quỹ trả (đ)">
             <Input name="fund_paid" type="number" min={0} step={1000} defaultValue={defaults.fundPaid || ""} placeholder="0" />
           </Field>
         </div>
+        <p className="-mt-1 text-xs text-muted">
+          {recordedCost > 0 ? (
+            <>
+              Đã ghi chi <b>{formatVND(recordedCost)}</b> cho buổi này ở trang Quỹ – đã tính trong tổng chi phí, không cần ghi lại.{" "}
+            </>
+          ) : null}
+          Quỹ trả: phần quỹ dự kiến gánh, dùng để gợi ý phí mỗi người.
+        </p>
 
         <MemberChecklist
           people={people}
@@ -197,17 +209,21 @@ export function SettleFeeForm({
 
         {/* ĐỐI CHIẾU */}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-          <dt className="text-muted">Tổng chi phí</dt>
+          <dt className="text-muted">Quỹ chi (tổng chi phí)</dt>
           <dd className="text-right">{v.totalCost ? formatVND(v.totalCost) : "—"}</dd>
-          <dt className="text-muted">Quỹ trả</dt>
-          <dd className="text-right">{formatVND(v.fundPaid)}</dd>
-          <dt className="text-muted">Thu từ người đá + khách</dt>
+          <dt className="text-muted">Thu về quỹ (người đá + khách)</dt>
           <dd className="text-right">{formatVND(collect)}</dd>
           {v.totalCost > 0 && (
             <>
-              <dt className="font-medium">{balance >= 0 ? "Dư" : "Thiếu"}</dt>
-              <dd className={balance >= 0 ? "text-right font-semibold text-success" : "text-right font-semibold text-brand-red"}>
-                {formatVND(Math.abs(balance))}
+              <dt className="font-medium">{fundShare >= 0 ? "Quỹ thực trả" : "Quỹ dư thêm"}</dt>
+              <dd
+                className={cn(
+                  "text-right font-semibold",
+                  fundShare > v.fundPaid ? "text-brand-red" : "text-success",
+                )}
+              >
+                {formatVND(Math.abs(fundShare))}
+                {v.fundPaid > 0 && <span className="font-normal text-muted"> (dự kiến {formatVND(v.fundPaid)})</span>}
               </dd>
             </>
           )}
@@ -217,8 +233,8 @@ export function SettleFeeForm({
           <Coins className="size-4" /> {settled ? "Cập nhật" : "Chốt và gửi thông báo thu tiền"}
         </SubmitButton>
         <p className="text-xs text-muted">
-          Mỗi thành viên nhận <b>một</b> khoản gồm phí của mình (nếu đi đá) và phí khách mình mời, kèm mã QR. Quỹ trả được ghi thành
-          khoản chi của quỹ. Thêm / bớt khách hoặc đổi số tiền thì bấm Cập nhật – khoản đã đóng hoặc đang chờ xác nhận giữ nguyên.
+          Mỗi thành viên nhận <b>một</b> khoản gồm phí của mình (nếu đi đá) và phí khách mình mời, kèm mã QR. Tổng chi phí được ghi
+          vào khoản chi của quỹ (cộng dồn với khoản đã ghi, không trừ 2 lần). Thêm / bớt khách hoặc đổi số tiền thì bấm Cập nhật – khoản đã đóng hoặc đang chờ xác nhận giữ nguyên.
         </p>
       </div>
     </ActionForm>

@@ -25,7 +25,7 @@ export async function reportPaid(_: ActionResult, fd: FormData): Promise<ActionR
       notify(
         "mods",
         {
-          title: data?.kind === "fund" ? "💸 Có người báo đã đóng quỹ" : "💸 Có người báo đã chuyển khoản",
+          title: "💸 Có người báo đã chuyển khoản",
           body: `${me.full_name}: ${data?.title ?? ""} – ${formatVND(data?.amount)}. Kiểm tra tài khoản rồi xác nhận nhé.`,
           url: `/fund/pay/${id}`,
         },
@@ -53,7 +53,7 @@ export async function confirmDue(_: ActionResult, fd: FormData): Promise<ActionR
     if (due?.member_id && due.member_id !== me.id) {
       after(() =>
         notify([due.member_id!], {
-          title: due.kind === "fund" ? "✅ Đã xác nhận đóng quỹ" : "✅ Đã xác nhận thanh toán",
+          title: "✅ Đã xác nhận thanh toán",
           body: `${due.title} – ${formatVND(due.amount)}. Cảm ơn bạn!`,
           url: `/fund/pay/${id}`,
         }),
@@ -97,22 +97,23 @@ export async function markUnpaid(_: ActionResult, fd: FormData): Promise<ActionR
   });
 }
 
-/** Báo đóng quỹ: tạo đợt thu cho các thành viên được chọn, số tiền theo mức cài đặt */
+/** Tạo khoản thu cho nhiều người (đóng quỹ, tiền áo…): số tiền tự nhập, hạn đóng không bắt buộc */
 export async function createCollection(_: ActionResult, fd: FormData): Promise<ActionResult> {
   return safe(async () => {
     const me = await requireMod();
     const title = String(fd.get("title") ?? "").trim();
+    const amount = Math.round(Number(fd.get("amount") || 0));
     const local = String(fd.get("deadline") ?? "");
-    const memberIds = fd.getAll("member_ids").map(String).filter(Boolean);
-    if (!title) return { error: "Nhập tên đợt thu" };
-    if (!local) return { error: "Chọn hạn đóng" };
+    const memberIds = [...new Set(fd.getAll("member_ids").map(String).filter(Boolean))];
+    if (!title) return { error: "Nhập nội dung khoản thu" };
+    if (!Number.isFinite(amount) || amount <= 0) return { error: "Nhập số tiền mỗi người" };
     if (memberIds.length === 0) return { error: "Chọn ít nhất 1 người phải đóng" };
-    const deadline = vnLocalToISO(local);
-    if (new Date(deadline).getTime() <= Date.now()) return { error: "Hạn đóng phải ở tương lai" };
+    const deadline = local ? vnLocalToISO(local) : null;
+    if (deadline && new Date(deadline).getTime() <= Date.now()) return { error: "Hạn đóng phải ở tương lai" };
 
     const supabase = await createClient();
     const { data: collectionId } = must(
-      await supabase.rpc("create_fund_collection", { p_title: title, p_deadline: deadline, p_member_ids: memberIds }),
+      await supabase.rpc("create_collection", { p_title: title, p_amount: amount, p_deadline: deadline, p_member_ids: memberIds }),
     );
     // Mỗi người nhận link thẳng tới mã QR của khoản mình
     const { data: rows } = await supabase
@@ -127,15 +128,15 @@ export async function createCollection(_: ActionResult, fd: FormData): Promise<A
           .map((d) => ({
             userId: d.member_id as string,
             payload: {
-              title: `💰 Báo đóng quỹ: ${title}`,
-              body: `${formatVND(d.amount)} – hạn đóng ${formatDateTime(deadline)}. Bấm để mở mã QR.`,
+              title: `💰 ${title}`,
+              body: `${formatVND(d.amount)}${deadline ? ` – hạn đóng ${formatDateTime(deadline)}` : ""}. Bấm để mở mã QR.`,
               url: `/fund/pay/${d.id}`,
             },
           })),
       ),
     );
     refresh();
-    return { ok: `Đã báo đóng quỹ cho ${created.length} người` };
+    return { ok: `Đã tạo khoản thu cho ${created.length} người` };
   });
 }
 
@@ -155,38 +156,6 @@ export async function deleteDue(_: ActionResult, fd: FormData): Promise<ActionRe
     const supabase = await createClient();
     must(await supabase.from("dues").delete().eq("id", String(fd.get("due_id"))));
     refresh();
-  });
-}
-
-export async function addCustomDue(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  return safe(async () => {
-    await requireAdmin();
-    const title = String(fd.get("title") ?? "").trim();
-    const amount = Number(fd.get("amount") || 0);
-    const picked = [...new Set(fd.getAll("member_ids").map(String).filter(Boolean))];
-    if (!title || amount <= 0) return { error: "Nhập nội dung và số tiền" };
-    if (picked.length === 0) return { error: "Chọn ít nhất 1 người phải đóng" };
-    const supabase = await createClient();
-    // Chỉ tạo khoản cho người đang hoạt động (bỏ qua id lạ / người vừa bị khoá)
-    const { data: active } = must(await supabase.from("profiles").select("id").in("id", picked).eq("status", "active"));
-    const ids = (active ?? []).map((r) => r.id as string);
-    if (ids.length === 0) return { error: "Chọn ít nhất 1 thành viên đang hoạt động" };
-    const { data: rows } = must(
-      await supabase
-        .from("dues")
-        .insert(ids.map((member_id) => ({ kind: "other", member_id, title, amount })))
-        .select("id, member_id"),
-    );
-    after(() =>
-      notifyEach(
-        (rows ?? []).map((d) => ({
-          userId: d.member_id as string,
-          payload: { title: "💰 Khoản thu mới", body: `${title} – ${formatVND(amount)}. Bấm để mở mã QR.`, url: `/fund/pay/${d.id}` },
-        })),
-      ),
-    );
-    refresh();
-    return { ok: `Đã tạo ${ids.length} khoản thu` };
   });
 }
 

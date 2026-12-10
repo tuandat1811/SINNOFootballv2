@@ -9,7 +9,7 @@ import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { deadlineLabel, formatDate, formatDateTime, formatVND, hoursAgoISO, isPast, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Due, Expense, FundCollection, Match, Profile } from "@/lib/types";
-import { addCustomDue, addExpense, cancelCollection, confirmDue, createCollection, deleteExpense, markUnpaid } from "./actions";
+import { addExpense, cancelCollection, confirmDue, createCollection, deleteExpense, markUnpaid } from "./actions";
 import { MemberChecklist } from "./member-checklist";
 
 export const metadata: Metadata = { title: "Quỹ" };
@@ -65,7 +65,7 @@ export default async function FundPage() {
   // Hiện đợt còn hạn, hoặc đã quá hạn mà còn người chưa đóng
   const collections = allCollections.filter((c) => {
     const st = collectionStats.get(c.id);
-    return !isPast(c.deadline) || (st && st.paid < st.total);
+    return (c.deadline && !isPast(c.deadline)) || (st && st.paid < st.total);
   });
   const expenses = (expData ?? []) as Expense[];
   const people = new Map(((profData ?? []) as Profile[]).map((p) => [p.id, p]));
@@ -149,23 +149,25 @@ export default async function FundPage() {
       {/* ĐỢT THU QUỸ */}
       {collections.length > 0 && (
         <>
-          <SectionTitle>Đợt thu quỹ</SectionTitle>
+          <SectionTitle>Khoản thu đang mở</SectionTitle>
           <div className="space-y-2">
             {collections.map((c) => {
               const st = collectionStats.get(c.id) ?? { total: 0, paid: 0, unpaidNames: [] };
-              const overdue = isPast(c.deadline);
+              const overdue = !!c.deadline && isPast(c.deadline);
               return (
                 <Card key={c.id} className={cn(!overdue && "border-l-4 border-l-brand-red")}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-display text-lg font-bold">{c.title}</p>
-                      <p className="flex items-center gap-1 text-sm text-muted">
-                        <Clock className="size-3.5" /> Hạn đóng: <span className="capitalize">{formatDateTime(c.deadline)}</span>
-                      </p>
+                      {c.deadline && (
+                        <p className="flex items-center gap-1 text-sm text-muted">
+                          <Clock className="size-3.5" /> Hạn đóng: <span className="capitalize">{formatDateTime(c.deadline)}</span>
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <Badge tone="navy">{formatVND(c.amount)}/người</Badge>
-                      {overdue ? <Badge tone="red">Quá hạn</Badge> : <Badge tone="yellow">{deadlineLabel(c.deadline)}</Badge>}
+                      {overdue ? <Badge tone="red">Quá hạn</Badge> : c.deadline ? <Badge tone="yellow">{deadlineLabel(c.deadline)}</Badge> : <Badge>Không hạn</Badge>}
                     </div>
                   </div>
                   <p className="mt-2 text-sm">
@@ -180,8 +182,8 @@ export default async function FundPage() {
                   {mod && (
                     <ActionForm action={cancelCollection} className="mt-2">
                       <input type="hidden" name="collection_id" value={c.id} />
-                      <SubmitButton size="sm" variant="ghost" confirm={`Huỷ đợt "${c.title}"? Các khoản chưa đóng sẽ bị xoá, khoản đã đóng vẫn giữ.`}>
-                        <Trash2 className="size-4" /> Huỷ đợt thu
+                      <SubmitButton size="sm" variant="ghost" confirm={`Huỷ "${c.title}"? Các khoản chưa đóng sẽ bị xoá, khoản đã đóng vẫn giữ.`}>
+                        <Trash2 className="size-4" /> Huỷ khoản thu
                       </SubmitButton>
                     </ActionForm>
                   )}
@@ -194,40 +196,37 @@ export default async function FundPage() {
 
       {mod && <UnsettledMatches />}
 
-      {/* BÁO ĐÓNG QUỸ (admin / đội trưởng) */}
+      {/* TẠO KHOẢN THU (admin / đội trưởng) – gộp "Báo đóng quỹ" và "Thêm khoản thu khác" */}
       {mod && (
         <>
-          <SectionTitle>Báo đóng quỹ</SectionTitle>
+          <SectionTitle>Tạo khoản thu</SectionTitle>
           <Card>
-            {fee <= 0 ? (
-              <p className="text-sm text-muted">
-                Chưa cài mức đóng quỹ. {admin ? <Link href="/admin" className="font-semibold text-accent underline">Cài trong trang Quản trị</Link> : "Nhờ admin cài trong trang Quản trị."}
+            <ActionForm action={createCollection} resetOnSuccess className="space-y-3">
+              <Field label="Nội dung">
+                <Input name="title" placeholder="VD: Quỹ đợt 1 – tháng 12, Tiền áo đấu…" required />
+              </Field>
+              <div className="grid grid-cols-2 items-end gap-2">
+                <Field label="Số tiền mỗi người (đ)">
+                  <Input name="amount" type="number" min={1000} step={1000} required defaultValue={fee > 0 ? fee : ""} />
+                </Field>
+                <Field label="Hạn đóng">
+                  <Input name="deadline" type="datetime-local" />
+                </Field>
+              </div>
+              <p className="-mt-1 text-xs text-muted">
+                {fee > 0 ? `Điền sẵn mức đóng quỹ ${formatVND(fee)} – sửa nếu là khoản khác. ` : ""}
+                Có hạn đóng thì người chưa đóng được nhắc 1 ngày trước hạn và khi quá hạn; để trống nếu không cần.
               </p>
-            ) : (
-              <ActionForm action={createCollection} resetOnSuccess className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="Tên đợt thu">
-                    <Input name="title" placeholder="VD: Quỹ đợt 1 – tháng 12" required />
-                  </Field>
-                  <Field label="Hạn đóng" hint="Người chưa đóng được nhắc 1 ngày trước hạn và khi quá hạn.">
-                    <Input name="deadline" type="datetime-local" required />
-                  </Field>
-                </div>
-                <p className="text-sm">
-                  Số tiền mỗi người: <b>{formatVND(fee)}</b>
-                  <span className="text-muted"> (theo mức cài đặt)</span>
-                </p>
-                <MemberChecklist
-                  people={activePeople}
-                  legend="Người phải đóng"
-                  defaultCore
-                  hint="Mặc định chọn sẵn thành viên chính thức."
-                />
-                <SubmitButton className="w-full">
-                  <Megaphone className="size-4" /> Báo đóng quỹ
-                </SubmitButton>
-              </ActionForm>
-            )}
+              <MemberChecklist
+                people={activePeople}
+                legend="Người phải đóng"
+                defaultCore
+                hint="Mặc định chọn sẵn thành viên chính thức."
+              />
+              <SubmitButton className="w-full">
+                <Megaphone className="size-4" /> Tạo khoản thu và gửi thông báo
+              </SubmitButton>
+            </ActionForm>
           </Card>
         </>
       )}
@@ -254,7 +253,7 @@ export default async function FundPage() {
                   <ActionForm action={confirmDue} inlineSuccess={false}>
                     <input type="hidden" name="due_id" value={d.id} />
                     <input type="hidden" name="from" value="pending" />
-                    <SubmitButton size="sm">{d.kind === "fund" ? "Xác nhận đóng quỹ" : "Xác nhận"}</SubmitButton>
+                    <SubmitButton size="sm">Xác nhận</SubmitButton>
                   </ActionForm>
                 </div>
               ))}
@@ -303,21 +302,6 @@ export default async function FundPage() {
         <>
           <SectionTitle>Công cụ thủ quỹ</SectionTitle>
           <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
-            <Card>
-              <details>
-                <summary className="cursor-pointer font-semibold">Thêm khoản thu khác</summary>
-                <ActionForm action={addCustomDue} resetOnSuccess className="mt-3 space-y-3">
-                  <MemberChecklist people={activePeople} legend="Thu của" hint="Mỗi người được chọn có một khoản riêng." />
-                  <Field label="Nội dung">
-                    <Input name="title" placeholder="VD: Tiền áo đấu" required />
-                  </Field>
-                  <Field label="Số tiền mỗi người (đ)">
-                    <Input name="amount" type="number" min={1000} step={1000} required />
-                  </Field>
-                  <SubmitButton className="w-full" variant="navy">Tạo khoản thu</SubmitButton>
-                </ActionForm>
-              </details>
-            </Card>
             <Card>
               <details>
                 <summary className="cursor-pointer font-semibold">Ghi khoản chi</summary>

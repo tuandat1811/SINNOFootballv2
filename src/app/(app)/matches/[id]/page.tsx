@@ -50,7 +50,10 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
               </p>
             )}
             <p className="flex items-center gap-1.5">
-              <Coins className="size-4" /> Phí khách {m.guest_fee == null ? "chốt sau trận" : formatVND(m.guest_fee)}
+              <Coins className="size-4" />{" "}
+              {m.member_fee == null
+                ? "Chưa chốt tiền – chốt sau trận"
+                : `Đã chốt: ${formatVND(m.member_fee)}/người${m.guest_fee ? ` · ${formatVND(m.guest_fee)}/khách` : ""}`}
             </p>
             {m.note && <p className="pt-1">{m.note}</p>}
           </div>
@@ -249,6 +252,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                     fundPaid: m.fund_paid ?? 0,
                     totalCost: m.total_cost ?? (expenseTotal > 0 ? expenseTotal : null),
                   }}
+                  recordedCost={expenseTotal}
                   settled={m.member_fee != null}
                 />
               </Card>

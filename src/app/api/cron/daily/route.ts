@@ -10,7 +10,7 @@ import { formatDateTime, formatVND, vnDaysUntil } from "@/lib/format";
  *  - Đợt thu quỹ: nhắc người chưa đóng 1 ngày trước hạn và khi quá hạn (mỗi mốc 1 lần).
  *  - Đợt vote: nhắc người chưa vote vào ngày cách hạn chót 2 ngày và 1 ngày (mỗi mốc 1 lần).
  *  - Sáng hôm sau ngày đá: nhắc admin/đội trưởng chốt tiền buổi đá (mỗi buổi 1 lần).
- * Quỹ không còn tự tạo theo tháng: admin/đội trưởng "báo đóng quỹ" ở trang Quỹ.
+ * Quỹ không còn tự tạo theo tháng: admin/đội trưởng "tạo khoản thu" ở trang Quỹ.
  */
 export async function GET(req: NextRequest) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
   const { data: colls } = await admin
     .from("fund_collections")
     .select("id, title, amount, deadline, reminded_1d, reminded_overdue")
+    .not("deadline", "is", null) // khoản thu không có hạn thì không nhắc
     .or("reminded_1d.eq.false,reminded_overdue.eq.false");
   const fundReminders: Record<string, number> = {};
   for (const c of colls ?? []) {

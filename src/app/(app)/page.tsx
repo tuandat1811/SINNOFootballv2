@@ -137,8 +137,8 @@ export default async function HomePage() {
         </>
       )}
 
-      <Link href="/schedule#de-xuat" className={buttonClass("secondary") + " mt-6 w-full"}>
-        <CalendarPlus className="size-4" /> Đề xuất lịch đá mới
+      <Link href="/schedule" className={buttonClass("secondary") + " mt-6 w-full"}>
+        <CalendarPlus className="size-4" /> Lịch đá &amp; vote khung giờ
       </Link>
       </Side>
       </Columns>

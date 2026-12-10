@@ -104,7 +104,7 @@ export interface FundCollection {
   id: string;
   title: string;
   amount: number;
-  deadline: string;
+  deadline: string | null; // null = không có hạn, không nhắc (migration 0016)
   reminded_1d: boolean;
   reminded_overdue: boolean;
   created_by: string | null;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight, Clock, Lock, Plus, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
+import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Side } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { deadlineLabel, formatDateTime, formatTime, formatWeekdayDate, hoursAgoISO, isoToVnLocal, isPast } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -80,7 +80,6 @@ export default async function SchedulePage() {
   const attMap = new Map((myAtt ?? []).map((a) => [a.match_id, a.status as string]));
   const upcoming = (upcomingData ?? []) as Match[];
   const past = (pastData ?? []) as Match[];
-  const openRounds = rounds.filter((r) => !isPast(r.deadline));
 
   const loose = proposals.filter((p) => !p.round_id);
 
@@ -225,41 +224,30 @@ export default async function SchedulePage() {
             </>
           )}
 
-          {/* ĐỀ XUẤT */}
-          <SectionTitle id="de-xuat">Đề xuất khung giờ</SectionTitle>
-          <Card>
-            <ActionForm action={createProposal} resetOnSuccess className="space-y-3">
-              {openRounds.length > 0 && (
-                <Field label="Thuộc đợt vote">
-                  <Select name="round_id" defaultValue={openRounds[0].id}>
-                    {openRounds.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.title}
-                      </option>
-                    ))}
-                    <option value="">Không thuộc đợt nào</option>
-                  </Select>
-                </Field>
-              )}
-              <Field label="Ngày giờ bắt đầu">
-                <Input name="starts_at" type="datetime-local" required />
-              </Field>
-              <Field label="Sân">
-                <Input name="location" placeholder="VD: Sân Bách Khoa" />
-              </Field>
-              <Field label="Ghi chú">
-                <Input name="note" placeholder="Không bắt buộc" />
-              </Field>
-              <SubmitButton className="w-full" variant="navy">
-                <Plus className="size-4" /> Đề xuất để mọi người vote
-              </SubmitButton>
-              {mod && (
-                <SubmitButton name="direct" value="1" className="w-full" variant="secondary">
-                  Tạo luôn buổi đá (không cần vote)
-                </SubmitButton>
-              )}
-            </ActionForm>
-          </Card>
+          {/* TẠO BUỔI ĐÁ TRỰC TIẾP (admin/đội trưởng) – không qua vote */}
+          {mod && (
+            <>
+              <SectionTitle id="tao-buoi">Tạo buổi đá trực tiếp</SectionTitle>
+              <Card>
+                <ActionForm action={createProposal} resetOnSuccess className="space-y-3">
+                  <input type="hidden" name="direct" value="1" />
+                  <Field label="Ngày giờ bắt đầu">
+                    <Input name="starts_at" type="datetime-local" required />
+                  </Field>
+                  <Field label="Sân">
+                    <Input name="location" placeholder="VD: Sân Bách Khoa" />
+                  </Field>
+                  <Field label="Ghi chú">
+                    <Input name="note" placeholder="Không bắt buộc" />
+                  </Field>
+                  <SubmitButton className="w-full" variant="secondary">
+                    <Plus className="size-4" /> Tạo buổi đá (không cần vote)
+                  </SubmitButton>
+                </ActionForm>
+                <p className="mt-2 text-xs text-muted">Muốn mọi người chọn giờ? Mở một đợt vote – ai cũng thêm được khung giờ ngay trong đợt.</p>
+              </Card>
+            </>
+          )}
 
           {past.length > 0 && (
             <>

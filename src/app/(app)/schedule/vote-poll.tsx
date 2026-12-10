@@ -1,11 +1,11 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { Ban, Check, ChevronDown, Trash2 } from "lucide-react";
+import { Ban, Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Avatar, cn } from "@/components/ui";
-import { chooseProposal, deleteProposal, toggleSkip, toggleVote } from "./actions";
+import { Avatar, cn, Input } from "@/components/ui";
+import { chooseProposal, createProposal, deleteProposal, toggleSkip, toggleVote } from "./actions";
 
 export type PollPerson = { id: string; name: string; avatar: string | null };
 export type PollOption = {
@@ -113,6 +113,9 @@ export function VotePoll({
           <ChevronDown className="size-4 rotate-180" /> Thu gọn
         </button>
       )}
+
+      {/* Thêm khung giờ ngay trong đợt (thay cho đề xuất lẻ không thuộc đợt nào) */}
+      {roundId && !locked && <AddOption roundId={roundId} />}
 
       {roundId && skippers && (
         <div className="border-t border-dashed border-line pt-1">
@@ -261,5 +264,38 @@ function ChoiceButton({
         </span>
       </span>
     </button>
+  );
+}
+
+/** "+ Thêm lựa chọn": ai cũng thêm được khung giờ vào đợt đang mở */
+function AddOption({ roundId }: { roundId: string }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-medium text-accent hover:bg-canvas"
+      >
+        <Plus className="size-4" /> Thêm lựa chọn
+      </button>
+    );
+  }
+  return (
+    <ActionForm action={createProposal} resetOnSuccess className="space-y-2 rounded-xl bg-canvas p-2">
+      <input type="hidden" name="round_id" value={roundId} />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Input name="starts_at" type="datetime-local" required aria-label="Ngày giờ bắt đầu" />
+        <Input name="location" placeholder="Sân (không bắt buộc)" aria-label="Sân" />
+      </div>
+      <div className="flex gap-2">
+        <SubmitButton size="sm" className="flex-1">
+          <Plus className="size-4" /> Thêm khung giờ
+        </SubmitButton>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-xl px-3 text-sm text-muted hover:bg-surface">
+          Đóng
+        </button>
+      </div>
+    </ActionForm>
   );
 }

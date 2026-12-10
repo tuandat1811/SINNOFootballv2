@@ -38,16 +38,16 @@ export async function createProposal(_: ActionResult, fd: FormData): Promise<Act
         notify("all-active", { title: "⚽ Lịch đá mới", body: `${when}${row.location ? " · " + row.location : ""}. Xác nhận tham gia nhé!`, url: `/matches/${createdMatchId}` }),
       );
     } else {
-      if (roundId) {
-        const { data: r } = await supabase.from("vote_rounds").select("deadline").eq("id", roundId).maybeSingle();
-        if (!r) return { error: "Không tìm thấy đợt vote" };
-        if (new Date(r.deadline).getTime() <= Date.now()) return { error: "Đợt vote này đã hết hạn" };
-      }
+      // Khung giờ luôn thuộc một đợt vote (thêm bằng "+ Thêm lựa chọn" trong poll)
+      if (!roundId) return { error: "Khung giờ phải thuộc một đợt vote đang mở" };
+      const { data: r } = await supabase.from("vote_rounds").select("title, deadline").eq("id", roundId).maybeSingle();
+      if (!r) return { error: "Không tìm thấy đợt vote" };
+      if (new Date(r.deadline).getTime() <= Date.now()) return { error: "Đợt vote này đã hết hạn" };
       must(await supabase.from("proposals").insert({ ...row, round_id: roundId }));
       after(() =>
         notify(
           "all-active",
-          { title: "🗳️ Đề xuất lịch đá mới", body: `${me.full_name} đề xuất ${when}. Vào vote nhé!`, url: "/schedule" },
+          { title: `🗳️ ${r.title}: thêm khung giờ`, body: `${me.full_name} thêm ${when}. Vào vote nhé!`, url: "/schedule" },
           { excludeUserId: me.id },
         ),
       );

@@ -79,7 +79,7 @@ export async function removeGuest(_: ActionResult, fd: FormData): Promise<Action
 
 /** Chốt (hoặc sửa) phí khách/đá lẻ của buổi – thường làm sau khi đá xong. */
 /**
- * Chốt tiền buổi đá: quỹ trả (ghi khoản chi) + phí người đá + phí khách gộp vào khoản của người mời.
+ * Chốt tiền buổi đá: tổng chi phí (khoản chi của quỹ, cộng dồn với khoản đã ghi) + phí người đá + phí khách gộp vào khoản của người mời.
  * Mỗi thành viên 1 khoản kèm mã QR; khách tự trả có khoản riêng.
  */
 export async function settleMatchFee(_: ActionResult, fd: FormData): Promise<ActionResult> {

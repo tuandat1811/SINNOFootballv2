@@ -72,7 +72,7 @@ export default async function AdminPage() {
       <SectionTitle>Thành viên · {others.length}</SectionTitle>
       <Card className="divide-y divide-line p-0">
         {others.map((p) => (
-          <Link key={p.id} href={`/admin/members/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-canvas">
+          <Link key={p.id} href={`/members/${p.id}#quan-ly`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-canvas">
             <Avatar name={p.full_name} url={p.avatar_url} size={34} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{p.full_name}</p>
@@ -95,7 +95,7 @@ export default async function AdminPage() {
       <SectionTitle>Cài đặt quỹ &amp; chuyển khoản</SectionTitle>
       <Card>
         <ActionForm action={updateSettings} className="space-y-3">
-          <Field label="Mức đóng quỹ mỗi đợt (đ)" hint="Dùng khi admin/đội trưởng báo đóng quỹ. Phí khách/đá lẻ chốt riêng cho từng buổi sau khi đá xong.">
+          <Field label="Mức đóng quỹ gợi ý (đ)" hint="Điền sẵn vào số tiền khi tạo khoản thu ở trang Quỹ (sửa được). Tiền buổi đá chốt riêng cho từng buổi sau khi đá xong.">
             <Input name="monthly_fee" type="number" min={0} step={1000} defaultValue={s.monthly_fee} />
           </Field>
           <PaymentQrFields userId={me.id} initial={s} />
