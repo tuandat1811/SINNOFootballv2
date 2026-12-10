@@ -107,15 +107,15 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
       {m.teams && (m.teams_locked || mod) && (
         <>
           <SectionTitle action={!m.teams_locked && <Badge tone="yellow">Bản nháp</Badge>}>Đội hình</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3">
             {(["a", "b"] as const).map((t) => {
               const slots = m.teams![t].filter((s) => playerMap.has(slotKey(s)));
               const total = slots.reduce((s, x) => s + (playerMap.get(slotKey(x))?.skill ?? 0), 0);
               return (
                 <Card key={t} className="p-0">
-                  <div className={cn("flex items-center justify-between rounded-t-2xl px-3 py-2", TEAM_META[t].color, t === "a" ? "text-white" : "text-brand-ink")}>
-                    <span className="font-display font-bold">{TEAM_META[t].name}</span>
-                    <span className="text-xs opacity-80">{slots.length} người{mod ? ` · ${total}đ` : ""}</span>
+                  <div className={cn("flex flex-wrap items-center justify-between gap-x-2 rounded-t-2xl px-3 py-2", TEAM_META[t].color, t === "a" ? "text-white" : "text-brand-ink")}>
+                    <span className="whitespace-nowrap font-display font-bold">{TEAM_META[t].name}</span>
+                    <span className="text-right text-xs opacity-80">{slots.length} người{mod ? ` · ${total}đ` : ""}</span>
                   </div>
                   <ul className="divide-y divide-line">
                     {slots.map((s) => {
@@ -123,8 +123,11 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                       return (
                         <li key={slotKey(s)} className={cn("flex items-center gap-2 px-3 py-2 text-sm", s.id === me.id && "bg-brand-yellow/20 font-semibold")}>
                           <PositionBadge position={p.position ?? "–"} />
-                          <span className="truncate">{p.name}</span>
-                          {p.kind === "g" && <span className="text-[10px] text-muted">khách</span>}
+                          {/* Tên đầy đủ, tự xuống dòng khi dài */}
+                          <span className="min-w-0 flex-1 break-words leading-snug">
+                            {p.name}
+                            {p.kind === "g" && <span className="ml-1 whitespace-nowrap text-[10px] font-normal text-muted">khách</span>}
+                          </span>
                         </li>
                       );
                     })}

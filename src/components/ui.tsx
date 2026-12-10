@@ -145,7 +145,7 @@ export function PositionBadge({ position, secondary = false }: { position: strin
     <span
       title={secondary ? "Vị trí phụ" : undefined}
       className={cn(
-        "inline-flex h-5 min-w-8 items-center justify-center rounded-md px-1 font-display text-[11px] font-bold",
+        "inline-flex h-5 min-w-8 shrink-0 items-center justify-center rounded-md px-1 font-display text-[11px] font-bold",
         secondary ? "text-accent ring-1 ring-inset ring-accent/40" : "bg-brand-navy text-white",
       )}
     >
