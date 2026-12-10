@@ -62,14 +62,17 @@ export async function notifyEach(entries: { userId: string; payload: Payload }[]
 async function deliver(entries: { userId: string; payload: Payload }[]) {
   if (entries.length === 0) return;
   const admin = createAdminClient();
-  await admin.from("notifications").insert(
-    entries.map(({ userId, payload }) => ({
-      user_id: userId,
-      title: payload.title,
-      body: payload.body ?? null,
-      url: payload.url ?? null,
-    })),
-  );
+  const { data: inserted } = await admin
+    .from("notifications")
+    .insert(
+      entries.map(({ userId, payload }) => ({
+        user_id: userId,
+        title: payload.title,
+        body: payload.body ?? null,
+        url: payload.url ?? null,
+      })),
+    )
+    .select("id");
 
   if (!setupVapid()) return;
   const { data: subs } = await admin
@@ -78,8 +81,11 @@ async function deliver(entries: { userId: string; payload: Payload }[]) {
     .in("user_id", [...new Set(entries.map((e) => e.userId))]);
 
   const messages = new Map<string, string[]>();
-  for (const { userId, payload } of entries) {
-    const msg = JSON.stringify({ title: payload.title, body: payload.body ?? "", url: payload.url ?? "/" });
+  for (const [i, { userId, payload }] of entries.entries()) {
+    // Bấm thông báo đẩy → đi qua route đánh dấu đã đọc (cùng thứ tự với lúc insert)
+    const id = inserted?.[i]?.id as string | undefined;
+    const url = id ? `/notifications/${id}/open` : payload.url ?? "/";
+    const msg = JSON.stringify({ title: payload.title, body: payload.body ?? "", url });
     messages.set(userId, [...(messages.get(userId) ?? []), msg]);
   }
   const expired: string[] = [];

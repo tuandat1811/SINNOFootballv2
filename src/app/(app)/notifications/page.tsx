@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, cn, Empty, Narrow, PageTitle } from "@/components/ui";
@@ -41,14 +40,15 @@ export default async function NotificationsPage() {
       ) : (
         <Card className="divide-y divide-line p-0">
           {list.map((n) => (
-            <Link key={n.id} href={n.url ?? "/"} className={cn("flex gap-3 px-4 py-3 hover:bg-canvas", !n.read_at && "bg-brand-yellow/10")}>
+            // <a> thường (không phải <Link>): đi qua route đánh dấu đã đọc rồi chuyển trang, không prefetch
+            <a key={n.id} href={`/notifications/${n.id}/open`} className={cn("flex gap-3 px-4 py-3 hover:bg-canvas", !n.read_at && "bg-brand-yellow/10")}>
               <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-brand-red")} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{n.title}</p>
                 {n.body && <p className="text-sm text-muted">{n.body}</p>}
                 <p className="mt-0.5 text-xs text-muted">{formatDateTime(n.created_at)}</p>
               </div>
-            </Link>
+            </a>
           ))}
         </Card>
       )}
