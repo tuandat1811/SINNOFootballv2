@@ -11,7 +11,7 @@ export async function getMatchData(id: string) {
     supabase.from("match_attendance").select("user_id, status").eq("match_id", id),
     supabase.from("match_guests").select("*").eq("match_id", id).order("created_at"),
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("status", "active").order("full_name"),
-    supabase.from("expenses").select("amount").eq("match_id", id),
+    supabase.from("expenses").select("id, amount").eq("match_id", id),
     supabase.from("dues").select("id, kind, guest_id, member_id, status, amount").eq("match_id", id).in("kind", ["guest", "match"]),
     // Admin/đội trưởng nhận điểm mọi người; thành viên thường chỉ nhận điểm của mình (không dùng tới)
     getSkills(),
@@ -41,7 +41,9 @@ export async function getMatchData(id: string) {
     })),
   ];
 
-  const expenseTotal = (exp ?? []).reduce((s, e) => s + (e.amount as number), 0);
+  // Chi phí buổi đã ghi ở trang Quỹ – không tính khoản "Quỹ trả" do chính phần chốt tiền tạo ra
+  const fundExpenseId = (match as Match).fund_expense_id;
+  const expenseTotal = (exp ?? []).filter((e) => e.id !== fundExpenseId).reduce((s, e) => s + (e.amount as number), 0);
   type DueStatus = "unpaid" | "pending" | "paid";
   const guestDueStatus = new Map(
     (guestDues ?? []).filter((d) => d.kind === "guest").map((d) => [d.guest_id as string, d.status as DueStatus]),

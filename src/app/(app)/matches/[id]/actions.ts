@@ -78,59 +78,41 @@ export async function removeGuest(_: ActionResult, fd: FormData): Promise<Action
 }
 
 /** Chốt (hoặc sửa) phí khách/đá lẻ của buổi – thường làm sau khi đá xong. */
-export async function setGuestFee(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  return safe(async () => {
-    await requireMod();
-    const match_id = String(fd.get("match_id"));
-    const amount = Math.round(Number(fd.get("amount")));
-    if (!Number.isFinite(amount) || amount < 0) return { error: "Số tiền không hợp lệ" };
-    const supabase = await createClient();
-    must(await supabase.rpc("set_guest_fees", { p_match_id: match_id, p_amount: amount }));
-
-    if (amount > 0) {
-      const { data: rows } = await supabase
-        .from("dues")
-        .select("id, member_id, guest_name")
-        .eq("match_id", match_id)
-        .eq("kind", "guest")
-        .eq("status", "unpaid")
-        .not("member_id", "is", null);
-      if (rows?.length) {
-        after(() =>
-          notifyEach(
-            rows.map((r) => ({
-              userId: r.member_id as string,
-              payload: {
-                title: "💰 Phí khách đã được chốt",
-                body: `Phí cho ${r.guest_name ?? "khách"} bạn mời: ${formatVND(amount)}. Bấm để mở mã QR.`,
-                url: `/fund/pay/${r.id}`,
-              },
-            })),
-          ),
-        );
-      }
-    }
-    refresh(match_id);
-    revalidatePath("/fund");
-    return { ok: amount > 0 ? `Đã chốt phí khách ${formatVND(amount)}/người` : "Đã đặt buổi này miễn phí cho khách" };
-  });
-}
-
-/** Chốt tiền buổi đá cho người đi đá: tạo khoản thu + gửi thông báo kèm mã QR */
+/**
+ * Chốt tiền buổi đá: quỹ trả (ghi khoản chi) + phí người đá + phí khách gộp vào khoản của người mời.
+ * Mỗi thành viên 1 khoản kèm mã QR; khách tự trả có khoản riêng.
+ */
 export async function settleMatchFee(_: ActionResult, fd: FormData): Promise<ActionResult> {
   return safe(async () => {
     await requireMod();
     const match_id = String(fd.get("match_id"));
-    const amount = Math.round(Number(fd.get("amount")));
-    if (!Number.isFinite(amount) || amount < 0) return { error: "Số tiền không hợp lệ" };
+    const money = (key: string) => {
+      const raw = String(fd.get(key) ?? "").trim();
+      return raw === "" ? null : Math.round(Number(raw));
+    };
+    const memberFee = money("member_fee");
+    const guestFee = money("guest_fee");
+    const fundPaid = money("fund_paid") ?? 0;
+    const totalCost = money("total_cost");
+    if (memberFee == null || guestFee == null) return { error: "Nhập phí mỗi người đá và phí mỗi khách (0 nếu miễn phí)" };
+    if ([memberFee, guestFee, fundPaid, totalCost ?? 0].some((n) => !Number.isFinite(n) || n < 0)) {
+      return { error: "Số tiền không hợp lệ" };
+    }
     const picked = [...new Set(fd.getAll("member_ids").map(String).filter(Boolean))];
-    if (amount > 0 && picked.length === 0) return { error: "Chọn ít nhất 1 người phải đóng" };
+    if (memberFee > 0 && picked.length === 0) return { error: "Chọn ít nhất 1 người đi đá" };
     const supabase = await createClient();
     const { data: changed } = must(
-      await supabase.rpc("settle_match_fee", { p_match_id: match_id, p_amount: amount, p_member_ids: picked }),
+      await supabase.rpc("settle_match_fees", {
+        p_match_id: match_id,
+        p_member_fee: memberFee,
+        p_guest_fee: guestFee,
+        p_fund_paid: fundPaid,
+        p_total_cost: totalCost,
+        p_member_ids: picked,
+      }),
     );
     // Chỉ những khoản mới tạo hoặc vừa đổi số tiền – chốt lại y hệt thì không báo lại
-    const rows = (changed ?? []) as { due_id: string; member_id: string }[];
+    const rows = (changed ?? []) as { due_id: string; member_id: string; amount: number }[];
     if (rows.length) {
       const { data: m } = await supabase.from("matches").select("starts_at").eq("id", match_id).single();
       after(() =>
@@ -139,7 +121,7 @@ export async function settleMatchFee(_: ActionResult, fd: FormData): Promise<Act
             userId: r.member_id,
             payload: {
               title: "💰 Tiền buổi đá",
-              body: `${m ? formatDateTime(m.starts_at) + ": " : ""}${formatVND(amount)}/người. Bấm để mở mã QR.`,
+              body: `${m ? formatDateTime(m.starts_at) + ": " : ""}bạn cần đóng ${formatVND(r.amount)}. Bấm để mở mã QR.`,
               url: `/fund/pay/${r.due_id}`,
             },
           })),
@@ -148,8 +130,7 @@ export async function settleMatchFee(_: ActionResult, fd: FormData): Promise<Act
     }
     refresh(match_id);
     revalidatePath("/fund");
-    if (amount === 0) return { ok: "Đã đặt buổi này miễn phí cho thành viên" };
-    return { ok: rows.length ? `Đã gửi thông báo thu ${formatVND(amount)} cho ${rows.length} người` : "Đã lưu – không có ai cần báo lại" };
+    return { ok: rows.length ? `Đã chốt và gửi thông báo thu tiền cho ${rows.length} người` : "Đã lưu – không có ai cần báo lại" };
   });
 }
 

@@ -9,8 +9,8 @@ import { isMod, requireActive } from "@/lib/auth";
 import { formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
 import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
-import { MemberChecklist } from "@/app/(app)/fund/member-checklist";
-import { addGuest, deleteMatch, removeGuest, setAttendance, setGuestFee, setMatchStatus, settleMatchFee, updateMatch } from "./actions";
+import { addGuest, deleteMatch, removeGuest, setAttendance, setMatchStatus, updateMatch } from "./actions";
+import { SettleFeeForm } from "./settle-fee-form";
 import { getMatchData } from "./data";
 
 export default async function MatchPage({ params }: PageProps<"/matches/[id]">) {
@@ -20,8 +20,6 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const data = await getMatchData(id);
   if (!data) notFound();
   const { match: m, members, byId, attendance, guests, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues } = data;
-  const headcount = going.length + guests.length;
-  const suggestedFee = expenseTotal > 0 && headcount > 0 ? Math.ceil(expenseTotal / headcount / 1000) * 1000 : null;
   const myStatus = attendance.get(me.id);
   const cancelled = m.status === "cancelled";
   const past = isPast(m.starts_at, m.duration_minutes);
@@ -225,78 +223,34 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                   <ul className="mb-3 space-y-1 text-sm">
                     {[...memberDues].map(([uid, d]) => (
                       <li key={uid} className="flex items-center justify-between gap-2">
-                        <span className="truncate">{shortName(byId.get(uid) ?? { full_name: "?" })}</span>
+                        <span className="truncate">{shortName(byId.get(uid) ?? { full_name: "?" })} · {formatVND(d.amount)}</span>
                         {DUE_BADGE[d.status]}
                       </li>
                     ))}
                   </ul>
                 )}
-                <ActionForm action={settleMatchFee} className="space-y-3">
-                  <input type="hidden" name="match_id" value={m.id} />
-                  <MemberChecklist
-                    key={feeDefaultIds.join()}
-                    people={members}
-                    legend="Ai phải đóng"
-                    defaultIds={feeDefaultIds}
-                    presets={[{ label: `Người đi đá (${going.length})`, ids: going.map((p) => p.id) }]}
-                    hint="Đã tích sẵn người xác nhận tham gia – bỏ tích ai không đến, tích thêm ai đến mà chưa bấm."
-                  />
-                  <Field label="Số tiền mỗi người (đ)">
-                    <Input name="amount" type="number" min={0} step={1000} required defaultValue={m.member_fee ?? suggestedFee ?? ""} />
-                  </Field>
-                  {suggestedFee && (
-                    <p className="-mt-2 text-xs text-muted">
-                      Gợi ý: chi phí buổi này {formatVND(expenseTotal)} ÷ {headcount} người ≈ <b>{formatVND(suggestedFee)}</b>/người
-                    </p>
-                  )}
-                  <SubmitButton className="w-full">
-                    <Coins className="size-4" /> {m.member_fee == null ? "Gửi thông báo thu tiền" : "Cập nhật"}
-                  </SubmitButton>
-                  <p className="text-xs text-muted">
-                    Mỗi người được tích nhận 1 khoản thu kèm mã QR. Chốt lại sẽ cập nhật khoản chưa đóng; khoản đã đóng hoặc đang chờ xác nhận giữ nguyên. Nhập 0 nếu buổi này miễn phí.
-                  </p>
-                </ActionForm>
-              </Card>
-            </>
-          )}
-
-          {guests.length > 0 && (
-            <>
-              <SectionTitle action={m.guest_fee == null ? <Badge tone="red">Chưa chốt</Badge> : <Badge tone="green">{formatVND(m.guest_fee)}/người</Badge>}>
-                Phí khách (đá lẻ)
-              </SectionTitle>
-              <Card>
-                <ul className="mb-3 space-y-1 text-sm">
-                  {guests.map((g) => {
-                    const st = guestDueStatus.get(g.id);
-                    return (
-                      <li key={g.id} className="flex items-center justify-between">
-                        <span>
-                          {g.name}
-                          <span className="text-muted">{g.invited_by ? ` · ${shortName(byId.get(g.invited_by) ?? { full_name: "?" })} trả` : " · tự trả"}</span>
-                        </span>
-                        {st === "paid" ? <Badge tone="green">Đã đóng</Badge> : st === "pending" ? <Badge tone="yellow">Chờ xác nhận</Badge> : st ? <Badge tone="red">Chưa đóng</Badge> : <Badge>Chưa có phí</Badge>}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {suggestedFee && (
-                  <p className="mb-2 text-xs text-muted">
-                    Gợi ý: chi phí buổi này {formatVND(expenseTotal)} ÷ {headcount} người ≈ <b>{formatVND(suggestedFee)}</b>/người
-                  </p>
-                )}
-                <ActionForm action={setGuestFee} className="flex items-end gap-2">
-                  <input type="hidden" name="match_id" value={m.id} />
-                  <div className="flex-1">
-                    <Field label="Phí mỗi khách (đ)">
-                      <Input name="amount" type="number" min={0} step={1000} required defaultValue={m.guest_fee ?? suggestedFee ?? ""} />
-                    </Field>
-                  </div>
-                  <SubmitButton className="shrink-0">
-                    <Coins className="size-4" /> {m.guest_fee == null ? "Chốt phí" : "Cập nhật"}
-                  </SubmitButton>
-                </ActionForm>
-                <p className="mt-2 text-xs text-muted">Nhập 0 nếu buổi này khách đá miễn phí. Khoản đã đóng sẽ không bị thay đổi.</p>
+                <SettleFeeForm
+                  key={[m.member_fee, m.guest_fee, m.fund_paid, m.total_cost, ...feeDefaultIds].join()}
+                  matchId={m.id}
+                  people={members}
+                  goingIds={going.map((p) => p.id)}
+                  defaultIds={feeDefaultIds}
+                  guests={guests.map((g) => ({
+                    id: g.id,
+                    name: g.name,
+                    invitedBy: g.invited_by,
+                    inviterName: g.invited_by ? byId.get(g.invited_by)?.full_name ?? null : null,
+                    locked: !!g.invited_by && (guestDueStatus.get(g.id) === "paid" || guestDueStatus.get(g.id) === "pending"),
+                  }))}
+                  memberDues={Object.fromEntries(memberDues)}
+                  defaults={{
+                    memberFee: m.member_fee ?? null,
+                    guestFee: m.guest_fee,
+                    fundPaid: m.fund_paid ?? 0,
+                    totalCost: m.total_cost ?? (expenseTotal > 0 ? expenseTotal : null),
+                  }}
+                  settled={m.member_fee != null}
+                />
               </Card>
             </>
           )}
@@ -305,9 +259,9 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
           <Card>
             <div className="mb-3">
               <Alert tone="yellow">
-                {m.guest_fee == null
-                  ? "Phí khách sẽ được chốt sau trận ở mục bên dưới. Nếu chọn người mời, phí được tính cho người mời."
-                  : `Phí khách buổi này đã chốt ${formatVND(m.guest_fee)}/người – khách thêm mới sẽ được tính luôn.`}
+                {m.member_fee == null
+                  ? "Phí khách được chốt sau trận ở mục “Chốt tiền buổi đá”. Nếu chọn người mời, phí khách được gộp vào khoản của người mời."
+                  : "Buổi này đã chốt tiền – thêm khách xong hãy bấm “Cập nhật” ở mục Chốt tiền để tính phí khách vào khoản của người mời."}
               </Alert>
             </div>
             <ActionForm action={addGuest} resetOnSuccess className="space-y-3">

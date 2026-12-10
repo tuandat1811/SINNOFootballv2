@@ -62,6 +62,9 @@ export interface Match {
   guest_fee: number | null; // null = chưa chốt phí khách
   member_fee?: number | null; // tiền mỗi người đi đá, null = chưa chốt (migration 0013)
   fee_reminded?: boolean;
+  total_cost?: number | null; // tổng chi phí buổi – để gợi ý / đối chiếu (migration 0015)
+  fund_paid?: number; // phần quỹ trả, ghi thành khoản chi fund_expense_id
+  fund_expense_id?: string | null;
   teams: Teams | null;
   teams_locked: boolean;
   proposal_id: string | null;
