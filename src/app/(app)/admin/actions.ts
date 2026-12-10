@@ -35,7 +35,10 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
     const me = await requireAdmin();
     const id = String(fd.get("id"));
     const role = String(fd.get("role"));
-    const status = String(fd.get("status"));
+    // "dormant" (Ngừng hoạt động) = vẫn hoạt động (status active) nhưng không nhận nhắc nhở / thông báo chung
+    const picked = String(fd.get("status"));
+    const is_dormant = picked === "dormant";
+    const status = is_dormant ? "active" : picked;
     const skill = Number(fd.get("skill"));
     if (!Number.isInteger(skill) || skill < 1 || skill > 5) return { error: "Chọn trình độ từ 1 đến 5 sao" };
     if (id === me.id && (role !== "admin" || status !== "active")) {
@@ -55,7 +58,7 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
           skill,
           secondary_positions: secondary,
           is_core: fd.get("is_core") === "on",
-          is_dormant: fd.get("is_dormant") === "on",
+          is_dormant,
         })
         .eq("id", id),
     );

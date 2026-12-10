@@ -44,9 +44,13 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
               <option value="admin">Admin</option>
             </Select>
           </Field>
-          <Field label="Trạng thái">
-            <Select name="status" defaultValue={m.status}>
+          <Field
+            label="Trạng thái"
+            hint="Ngừng hoạt động: vẫn dùng app bình thường nhưng không nhận nhắc nhở và thông báo chung. Tạm khoá: không vào được app."
+          >
+            <Select name="status" defaultValue={m.status === "active" && m.is_dormant ? "dormant" : m.status}>
               <option value="active">Hoạt động</option>
+              <option value="dormant">Ngừng hoạt động</option>
               <option value="inactive">Tạm khoá</option>
               <option value="pending">Chờ duyệt</option>
               <option value="rejected">Từ chối</option>
@@ -94,13 +98,6 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="is_core" defaultChecked={m.is_core} className="size-4 accent-brand-red" />
             Thành viên chính thức (mặc định được chọn khi báo đóng quỹ)
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="is_dormant" defaultChecked={m.is_dormant} className="mt-0.5 size-4 shrink-0 accent-brand-red" />
-            <span>
-              Ngừng hoạt động
-              <span className="block text-xs text-muted">Vẫn dùng app bình thường nhưng không nhận nhắc nhở và thông báo chung. Khác &quot;Tạm khoá&quot; (không vào được app).</span>
-            </span>
           </label>
           <SubmitButton className="w-full">Lưu</SubmitButton>
         </ActionForm>
