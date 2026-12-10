@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock, Megaphone, QrCode, Tr
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Select, Side } from "@/components/ui";
+import { UnsettledMatches } from "@/components/unsettled-matches";
 import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { deadlineLabel, formatDate, formatDateTime, formatVND, hoursAgoISO, isPast, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -190,6 +191,8 @@ export default async function FundPage() {
           </div>
         </>
       )}
+
+      {mod && <UnsettledMatches />}
 
       {/* BÁO ĐÓNG QUỸ (admin / đội trưởng) */}
       {mod && (

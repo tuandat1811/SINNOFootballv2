@@ -12,7 +12,7 @@ export async function getMatchData(id: string) {
     supabase.from("match_guests").select("*").eq("match_id", id).order("created_at"),
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("status", "active").order("full_name"),
     supabase.from("expenses").select("amount").eq("match_id", id),
-    supabase.from("dues").select("guest_id, status, amount").eq("match_id", id).eq("kind", "guest"),
+    supabase.from("dues").select("id, kind, guest_id, member_id, status, amount").eq("match_id", id).in("kind", ["guest", "match"]),
     // Admin/đội trưởng nhận điểm mọi người; thành viên thường chỉ nhận điểm của mình (không dùng tới)
     getSkills(),
     // Vị trí phụ chỉ admin/đội trưởng nhận được (để chia đội); người khác nhận Map rỗng
@@ -41,7 +41,16 @@ export async function getMatchData(id: string) {
   ];
 
   const expenseTotal = (exp ?? []).reduce((s, e) => s + (e.amount as number), 0);
-  const guestDueStatus = new Map((guestDues ?? []).map((d) => [d.guest_id as string, d.status as "unpaid" | "pending" | "paid"]));
+  type DueStatus = "unpaid" | "pending" | "paid";
+  const guestDueStatus = new Map(
+    (guestDues ?? []).filter((d) => d.kind === "guest").map((d) => [d.guest_id as string, d.status as DueStatus]),
+  );
+  // Tiền buổi đá của từng thành viên (đã chốt)
+  const memberDues = new Map(
+    (guestDues ?? [])
+      .filter((d) => d.kind === "match" && d.member_id)
+      .map((d) => [d.member_id as string, { id: d.id as string, status: d.status as DueStatus, amount: d.amount as number }]),
+  );
 
-  return { match: match as Match, members, byId, attendance, guests: guestList, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus };
+  return { match: match as Match, members, byId, attendance, guests: guestList, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues };
 }

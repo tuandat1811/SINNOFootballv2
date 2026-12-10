@@ -9,7 +9,8 @@ import { isMod, requireActive } from "@/lib/auth";
 import { formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
 import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
-import { addGuest, deleteMatch, removeGuest, setAttendance, setGuestFee, setMatchStatus, updateMatch } from "./actions";
+import { MemberChecklist } from "@/app/(app)/fund/member-checklist";
+import { addGuest, deleteMatch, removeGuest, setAttendance, setGuestFee, setMatchStatus, settleMatchFee, updateMatch } from "./actions";
 import { getMatchData } from "./data";
 
 export default async function MatchPage({ params }: PageProps<"/matches/[id]">) {
@@ -18,13 +19,17 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const mod = isMod(me);
   const data = await getMatchData(id);
   if (!data) notFound();
-  const { match: m, members, byId, attendance, guests, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus } = data;
+  const { match: m, members, byId, attendance, guests, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues } = data;
   const headcount = going.length + guests.length;
   const suggestedFee = expenseTotal > 0 && headcount > 0 ? Math.ceil(expenseTotal / headcount / 1000) * 1000 : null;
   const myStatus = attendance.get(me.id);
   const cancelled = m.status === "cancelled";
   const past = isPast(m.starts_at, m.duration_minutes);
   const playerMap = new Map(players.map((p) => [slotKey(p), p]));
+  const myDue = memberDues.get(me.id);
+  // Chốt tiền: mặc định tích người đã có khoản thu (nếu chốt rồi), chưa chốt thì tích người xác nhận tham gia
+  const feeDefaultIds = m.member_fee != null ? [...memberDues.keys()] : going.map((p) => p.id);
+  const DUE_BADGE = { paid: <Badge tone="green">Đã đóng</Badge>, pending: <Badge tone="yellow">Chờ xác nhận</Badge>, unpaid: <Badge tone="red">Chưa đóng</Badge> };
 
   return (
     <>
@@ -190,9 +195,71 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         </div>
       )}
 
+      {/* TIỀN BUỔI ĐÁ CỦA MÌNH */}
+      {myDue && myDue.status !== "paid" && (
+        <Card className="mt-4 flex items-center gap-3">
+          <Coins className="size-5 shrink-0 text-brand-red" />
+          <p className="min-w-0 flex-1 text-sm">
+            Tiền buổi này: <b>{formatVND(myDue.amount)}</b>
+            {myDue.status === "pending" && <span className="text-muted"> · đang chờ xác nhận</span>}
+          </p>
+          {myDue.status === "unpaid" && (
+            <Link href={`/fund/pay/${myDue.id}`} className={buttonClass("primary", "sm")}>Đóng tiền</Link>
+          )}
+        </Card>
+      )}
+
       {/* QUẢN LÝ (mod) */}
       {mod && (
         <>
+          {past && !cancelled && (
+            <>
+              <SectionTitle
+                id="chot-tien"
+                action={m.member_fee == null ? <Badge tone="red">Chưa chốt</Badge> : <Badge tone="green">{formatVND(m.member_fee)}/người</Badge>}
+              >
+                Chốt tiền buổi đá
+              </SectionTitle>
+              <Card>
+                {memberDues.size > 0 && (
+                  <ul className="mb-3 space-y-1 text-sm">
+                    {[...memberDues].map(([uid, d]) => (
+                      <li key={uid} className="flex items-center justify-between gap-2">
+                        <span className="truncate">{shortName(byId.get(uid) ?? { full_name: "?" })}</span>
+                        {DUE_BADGE[d.status]}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ActionForm action={settleMatchFee} className="space-y-3">
+                  <input type="hidden" name="match_id" value={m.id} />
+                  <MemberChecklist
+                    key={feeDefaultIds.join()}
+                    people={members}
+                    legend="Ai phải đóng"
+                    defaultIds={feeDefaultIds}
+                    presets={[{ label: `Người đi đá (${going.length})`, ids: going.map((p) => p.id) }]}
+                    hint="Đã tích sẵn người xác nhận tham gia – bỏ tích ai không đến, tích thêm ai đến mà chưa bấm."
+                  />
+                  <Field label="Số tiền mỗi người (đ)">
+                    <Input name="amount" type="number" min={0} step={1000} required defaultValue={m.member_fee ?? suggestedFee ?? ""} />
+                  </Field>
+                  {suggestedFee && (
+                    <p className="-mt-2 text-xs text-muted">
+                      Gợi ý: chi phí buổi này {formatVND(expenseTotal)} ÷ {headcount} người ≈ <b>{formatVND(suggestedFee)}</b>/người
+                    </p>
+                  )}
+                  <SubmitButton className="w-full">
+                    <Coins className="size-4" /> {m.member_fee == null ? "Gửi thông báo thu tiền" : "Cập nhật"}
+                  </SubmitButton>
+                  <p className="text-xs text-muted">
+                    Mỗi người được tích nhận 1 khoản thu kèm mã QR. Chốt lại sẽ cập nhật khoản chưa đóng; khoản đã đóng hoặc đang chờ xác nhận giữ nguyên. Nhập 0 nếu buổi này miễn phí.
+                  </p>
+                </ActionForm>
+              </Card>
+            </>
+          )}
+
           {guests.length > 0 && (
             <>
               <SectionTitle action={m.guest_fee == null ? <Badge tone="red">Chưa chốt</Badge> : <Badge tone="green">{formatVND(m.guest_fee)}/người</Badge>}>

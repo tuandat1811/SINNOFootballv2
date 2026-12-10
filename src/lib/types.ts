@@ -58,6 +58,8 @@ export interface Match {
   note: string | null;
   status: "scheduled" | "cancelled";
   guest_fee: number | null; // null = chưa chốt phí khách
+  member_fee?: number | null; // tiền mỗi người đi đá, null = chưa chốt (migration 0013)
+  fee_reminded?: boolean;
   teams: Teams | null;
   teams_locked: boolean;
   proposal_id: string | null;
@@ -77,7 +79,7 @@ export interface Guest {
 export interface Due {
   id: string;
   code: number;
-  kind: "monthly" | "guest" | "other" | "fund";
+  kind: "monthly" | "guest" | "other" | "fund" | "match";
   member_id: string | null;
   collection_id: string | null;
   guest_id: string | null;

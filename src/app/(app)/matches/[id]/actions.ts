@@ -116,6 +116,43 @@ export async function setGuestFee(_: ActionResult, fd: FormData): Promise<Action
   });
 }
 
+/** Chốt tiền buổi đá cho người đi đá: tạo khoản thu + gửi thông báo kèm mã QR */
+export async function settleMatchFee(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const match_id = String(fd.get("match_id"));
+    const amount = Math.round(Number(fd.get("amount")));
+    if (!Number.isFinite(amount) || amount < 0) return { error: "Số tiền không hợp lệ" };
+    const picked = [...new Set(fd.getAll("member_ids").map(String).filter(Boolean))];
+    if (amount > 0 && picked.length === 0) return { error: "Chọn ít nhất 1 người phải đóng" };
+    const supabase = await createClient();
+    const { data: changed } = must(
+      await supabase.rpc("settle_match_fee", { p_match_id: match_id, p_amount: amount, p_member_ids: picked }),
+    );
+    // Chỉ những khoản mới tạo hoặc vừa đổi số tiền – chốt lại y hệt thì không báo lại
+    const rows = (changed ?? []) as { due_id: string; member_id: string }[];
+    if (rows.length) {
+      const { data: m } = await supabase.from("matches").select("starts_at").eq("id", match_id).single();
+      after(() =>
+        notifyEach(
+          rows.map((r) => ({
+            userId: r.member_id,
+            payload: {
+              title: "💰 Tiền buổi đá",
+              body: `${m ? formatDateTime(m.starts_at) + ": " : ""}${formatVND(amount)}/người. Bấm để mở mã QR.`,
+              url: `/fund/pay/${r.due_id}`,
+            },
+          })),
+        ),
+      );
+    }
+    refresh(match_id);
+    revalidatePath("/fund");
+    if (amount === 0) return { ok: "Đã đặt buổi này miễn phí cho thành viên" };
+    return { ok: rows.length ? `Đã gửi thông báo thu ${formatVND(amount)} cho ${rows.length} người` : "Đã lưu – không có ai cần báo lại" };
+  });
+}
+
 export async function updateMatch(_: ActionResult, fd: FormData): Promise<ActionResult> {
   return safe(async () => {
     await requireMod();

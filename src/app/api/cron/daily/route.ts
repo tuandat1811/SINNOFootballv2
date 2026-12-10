@@ -8,6 +8,7 @@ import { formatDateTime, formatVND, vnDaysUntil } from "@/lib/format";
  *  - Buổi đá trong 36 giờ tới: nhắc người chưa xác nhận.
  *  - Đợt thu quỹ: nhắc người chưa đóng 1 ngày trước hạn và khi quá hạn (mỗi mốc 1 lần).
  *  - Đợt vote: nhắc người chưa vote vào ngày cách hạn chót 2 ngày và 1 ngày (mỗi mốc 1 lần).
+ *  - Sáng hôm sau ngày đá: nhắc admin/đội trưởng chốt tiền buổi đá (mỗi buổi 1 lần).
  * Quỹ không còn tự tạo theo tháng: admin/đội trưởng "báo đóng quỹ" ở trang Quỹ.
  */
 export async function GET(req: NextRequest) {
@@ -120,6 +121,34 @@ export async function GET(req: NextRequest) {
     }
   }
   report.voteReminders = voteReminders;
+
+  // 4. Sáng hôm sau ngày đá: nhắc admin/đội trưởng chốt tiền (bỏ qua buổi huỷ / đã chốt / quá 3 ngày)
+  const { data: played, error: playedErr } = await admin
+    .from("matches")
+    .select("id, starts_at, location")
+    .eq("status", "scheduled")
+    .eq("fee_reminded", false)
+    .is("member_fee", null)
+    .lt("starts_at", now.toISOString())
+    .gte("starts_at", new Date(now.getTime() - 3 * 86400_000).toISOString());
+  if (playedErr) console.error("fee reminders skipped", playedErr.message); // vd. chưa chạy migration 0013
+  const feeReminders: string[] = [];
+  for (const m of played ?? []) {
+    if (vnDaysUntil(m.starts_at, now) > -1) continue; // đá hôm nay → để sáng mai
+    const { count } = await admin
+      .from("match_attendance")
+      .select("user_id", { count: "exact", head: true })
+      .eq("match_id", m.id)
+      .eq("status", "yes");
+    await notify("mods", {
+      title: "💰 Chốt tiền buổi đá",
+      body: `${formatDateTime(m.starts_at)}${m.location ? " · " + m.location : ""} – ${count ?? 0} người đi đá. Bấm để nhập số tiền và gửi cho mọi người.`,
+      url: `/matches/${m.id}#chot-tien`,
+    });
+    await admin.from("matches").update({ fee_reminded: true }).eq("id", m.id);
+    feeReminders.push(m.id);
+  }
+  report.feeReminders = feeReminders.length;
 
   return NextResponse.json({ ok: true, ...report });
 }

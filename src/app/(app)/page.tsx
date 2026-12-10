@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CalendarPlus, ChevronRight, MapPin, Vote, Wallet } from "lucide-react";
 import { PushToggle } from "@/components/push-toggle";
 import { Badge, buttonClass, Card, Columns, Empty, Main, SectionTitle, Side } from "@/components/ui";
-import { requireActive } from "@/lib/auth";
+import { UnsettledMatches } from "@/components/unsettled-matches";
+import { isMod, requireActive } from "@/lib/auth";
 import { deadlineLabel, formatTime, formatVND, formatWeekdayDate, hoursAgoISO, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { slotKey, TEAM_META } from "@/lib/teams";
@@ -62,6 +63,7 @@ export default async function HomePage() {
 
       <Columns>
       <Main>
+      {isMod(me) && <UnsettledMatches />}
       <SectionTitle>Buổi đá tiếp theo</SectionTitle>
       {next ? (
         <Link href={`/matches/${next.id}`} className="block">
