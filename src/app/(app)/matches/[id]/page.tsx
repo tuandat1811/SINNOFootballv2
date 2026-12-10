@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side, StarInput } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
-import { formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
+import { displayName, formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
 import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
 import { addGuest, deleteMatch, removeGuest, setAttendance, setMatchStatus, updateMatch } from "./actions";
@@ -188,12 +188,12 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         <div className="mt-3 space-y-2 text-sm">
           {notGoing.length > 0 && (
             <p className="text-muted">
-              <b className="text-fg">Vắng ({notGoing.length}):</b> {notGoing.map((p) => shortName(p)).join(", ")}
+              <b className="text-fg">Vắng ({notGoing.length}):</b> {notGoing.map((p) => displayName(p)).join(", ")}
             </p>
           )}
           {noAnswer.length > 0 && (
             <p className="text-muted">
-              <b className="text-fg">Chưa trả lời ({noAnswer.length}):</b> {noAnswer.map((p) => shortName(p)).join(", ")}
+              <b className="text-fg">Chưa trả lời ({noAnswer.length}):</b> {noAnswer.map((p) => displayName(p)).join(", ")}
             </p>
           )}
         </div>
