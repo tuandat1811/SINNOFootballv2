@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Avatar, Card, cn, Field, Narrow, PageTitle, Select, StarInput } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getSkills } from "@/lib/skills";
+import { getSecondaryPositions, getSkills } from "@/lib/skills";
 import { DEFAULT_SKILL, POSITIONS, PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { updateMember } from "../../actions";
 
@@ -14,12 +14,14 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
   const me = await requireActive();
   if (!isAdmin(me)) notFound();
   const supabase = await createClient();
-  const [{ data }, skills] = await Promise.all([
+  const [{ data }, skills, secondaryMap] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", id).maybeSingle(),
     getSkills(),
+    getSecondaryPositions(),
   ]);
   if (!data) notFound();
   const m = data as Profile;
+  const secondary = secondaryMap.get(m.id) ?? [];
 
   return (
     <Narrow>
@@ -56,7 +58,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
             hint="Dùng để chia đội cân bằng. Chỉ admin và đội trưởng xem được."
           />
           {/* key: sau khi lưu, React tự reset form – remount để ô tích theo giá trị mới */}
-          <fieldset key={(m.secondary_positions ?? []).join()}>
+          <fieldset key={secondary.join()}>
             <legend className="mb-1.5 text-sm font-medium">Vị trí phụ</legend>
             <div className="flex flex-wrap gap-2">
               {POSITIONS.map((p) => {
@@ -75,7 +77,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
                       type="checkbox"
                       name="secondary_positions"
                       value={p.value}
-                      defaultChecked={!primary && m.secondary_positions?.includes(p.value)}
+                      defaultChecked={!primary && secondary.includes(p.value)}
                       disabled={primary}
                       className="sr-only"
                     />
@@ -86,7 +88,7 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
               })}
             </div>
             <p className="mt-1 text-xs text-muted">
-              {m.position ? "Vị trí chính do thành viên tự chọn trong hồ sơ." : "Thành viên này chưa chọn vị trí chính."} Vị trí phụ hiện cho mọi người xem.
+              {m.position ? "Vị trí chính do thành viên tự chọn trong hồ sơ." : "Thành viên này chưa chọn vị trí chính."} Vị trí phụ chỉ dùng khi chia đội, thành viên không nhìn thấy. Không chọn thì chia đội theo vị trí chính.
             </p>
           </fieldset>
           <label className="flex items-center gap-2 text-sm">

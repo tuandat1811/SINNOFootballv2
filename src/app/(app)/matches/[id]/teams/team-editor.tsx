@@ -3,7 +3,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Lock, Save, Shuffle } from "lucide-react";
 import { Alert, Button, Card, cn, Empty, PositionBadge } from "@/components/ui";
-import { autoSplit, slotKey, TEAM_META, type Player } from "@/lib/teams";
+import { autoSplit, secondaryOf, slotKey, TEAM_META, type Player } from "@/lib/teams";
 import type { Teams } from "@/lib/types";
 import { saveTeams } from "../actions";
 
@@ -189,6 +189,9 @@ function PlayerChip({ p, selected, onTap }: { p: Player; selected: boolean; onTa
         )}
       >
         <PositionBadge position={p.position ?? "–"} />
+        {secondaryOf(p).map((x) => (
+          <PositionBadge key={x} position={x} secondary />
+        ))}
         <span className="min-w-0 flex-1 truncate">
           {p.name}
           {p.kind === "g" && <span className={cn("text-[10px]", selected ? "text-white/70" : "text-muted")}> (K)</span>}

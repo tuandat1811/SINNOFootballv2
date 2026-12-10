@@ -154,18 +154,6 @@ export function PositionBadge({ position, secondary = false }: { position: strin
   );
 }
 
-/** Vị trí chính (nền đậm) + các vị trí phụ (viền), bỏ vị trí phụ trùng vị trí chính */
-export function PositionBadges({ position, secondary }: { position: string | null; secondary?: string[] | null }) {
-  return (
-    <>
-      <PositionBadge position={position} />
-      {(secondary ?? []).filter((p) => p !== position).map((p) => (
-        <PositionBadge key={p} position={p} secondary />
-      ))}
-    </>
-  );
-}
-
 export function Logo({ size = 36 }: { size?: number }) {
   return <Image src="/brand/logo-mark.png" alt="SINNO" width={size} height={size} priority />;
 }

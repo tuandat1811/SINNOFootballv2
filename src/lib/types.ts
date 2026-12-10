@@ -9,8 +9,6 @@ export interface Profile {
   phone: string | null;
   avatar_url: string | null;
   position: Position | null;
-  /** Vị trí phụ, do admin đặt (migration 0011) */
-  secondary_positions: Position[];
   shirt_number: number | null;
   role: Role;
   status: Status;
@@ -21,10 +19,11 @@ export interface Profile {
 /**
  * Các cột của profiles mà người dùng đăng nhập được đọc (migration 0006).
  * Không dùng select("*"): cột skill đã bị chặn nên "*" sẽ lỗi permission denied.
- * Điểm trình độ lấy qua getSkills() trong @/lib/skills.
+ * Điểm trình độ lấy qua getSkills(), vị trí phụ qua getSecondaryPositions() trong @/lib/skills
+ * (cột secondary_positions cũng bị chặn đọc trực tiếp từ migration 0012).
  */
 export const PROFILE_COLUMNS =
-  "id, full_name, nickname, phone, avatar_url, position, secondary_positions, shirt_number, role, status, is_core, created_at";
+  "id, full_name, nickname, phone, avatar_url, position, shirt_number, role, status, is_core, created_at";
 
 /** Điểm trình độ mặc định (thang 1–5 sao) */
 export const DEFAULT_SKILL = 3;
