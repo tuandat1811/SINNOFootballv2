@@ -45,6 +45,7 @@ export default async function MembersPage() {
                       <PositionBadge position={m.position} />
                       {m.role !== "member" && <Badge tone="red">{ROLE_LABEL[m.role]}</Badge>}
                       {!m.is_core && <Badge>Vãng lai</Badge>}
+                      {m.is_dormant && <Badge>Ngừng hoạt động</Badge>}
                       {mod && skills.has(m.id) && <Stars value={skills.get(m.id)!} />}
                     </div>
                   </div>

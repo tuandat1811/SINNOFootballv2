@@ -4,6 +4,7 @@ import { notify, notifyEach } from "@/lib/notify";
 import { formatDateTime, formatVND, vnDaysUntil } from "@/lib/format";
 
 /**
+ * Người "ngừng hoạt động" không nhận nhắc xác nhận tham gia / nhắc vote (vẫn nhận nhắc khoản tiền của mình).
  * Chạy mỗi ngày lúc 8h sáng (giờ VN) bởi Vercel Cron:
  *  - Buổi đá trong 36 giờ tới: nhắc người chưa xác nhận.
  *  - Đợt thu quỹ: nhắc người chưa đóng 1 ngày trước hạn và khi quá hạn (mỗi mốc 1 lần).
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
   for (const m of matches ?? []) {
     const [{ data: att }, { data: active }] = await Promise.all([
       admin.from("match_attendance").select("user_id").eq("match_id", m.id),
-      admin.from("profiles").select("id").eq("status", "active"),
+      admin.from("profiles").select("id").eq("status", "active").eq("is_dormant", false),
     ]);
     const answered = new Set((att ?? []).map((a) => a.user_id));
     const missing = (active ?? []).map((p) => p.id as string).filter((id) => !answered.has(id));
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
     .gt("deadline", now.toISOString());
   const voteReminders: Record<string, number> = {};
   if (rounds?.length) {
-    const { data: active } = await admin.from("profiles").select("id").eq("status", "active");
+    const { data: active } = await admin.from("profiles").select("id").eq("status", "active").eq("is_dormant", false);
     const activeIds = (active ?? []).map((p) => p.id as string);
     for (const r of rounds) {
       const days = vnDaysUntil(r.deadline, now);

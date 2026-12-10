@@ -9,7 +9,7 @@ import { requireActive } from "@/lib/auth";
 import { getSkills } from "@/lib/skills";
 import { POSITIONS, ROLE_LABEL } from "@/lib/types";
 import { logout } from "@/app/(auth)/actions";
-import { updateProfile } from "./actions";
+import { setDormant, updateProfile } from "./actions";
 import { AvatarUpload } from "./avatar-upload";
 
 export const metadata: Metadata = { title: "Hồ sơ của tôi" };
@@ -75,6 +75,21 @@ export default async function ProfilePage() {
       <SectionTitle>Thông báo đẩy</SectionTitle>
       <Card>
         <PushToggle />
+      </Card>
+
+      <SectionTitle action={me.is_dormant && <Badge>Ngừng hoạt động</Badge>}>Tình trạng tham gia</SectionTitle>
+      <Card>
+        <p className="mb-3 text-sm text-muted">
+          {me.is_dormant
+            ? "Bạn đang ngừng hoạt động: vẫn dùng app bình thường nhưng không nhận nhắc vote, nhắc xác nhận tham gia và thông báo chung. Khoản tiền của bạn vẫn được báo."
+            : "Tạm nghỉ đá một thời gian? Chuyển sang ngừng hoạt động để không nhận nhắc nhở và thông báo chung – vẫn dùng app bình thường, bật lại lúc nào cũng được."}
+        </p>
+        <ActionForm action={setDormant}>
+          <input type="hidden" name="dormant" value={me.is_dormant ? "0" : "1"} />
+          <SubmitButton variant={me.is_dormant ? "primary" : "secondary"} className="w-full">
+            {me.is_dormant ? "Hoạt động trở lại" : "Ngừng hoạt động"}
+          </SubmitButton>
+        </ActionForm>
       </Card>
 
       <form action={logout} className="mt-6">

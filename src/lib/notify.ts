@@ -2,6 +2,11 @@ import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+/**
+ * "all-active": mọi thành viên đang hoạt động, TRỪ người "ngừng hoạt động" (thông báo chung).
+ * "mods" / "admins": việc của admin/đội trưởng – gửi cả khi họ đang ngừng hoạt động.
+ * string[]: đúng những người được chỉ định (nơi gọi tự lọc nếu cần).
+ */
 type Target = "all-active" | "mods" | "admins" | string[];
 
 interface Payload {
@@ -33,6 +38,7 @@ export async function notify(target: Target, payload: Payload, opts: { excludeUs
       userIds = target;
     } else {
       let q = createAdminClient().from("profiles").select("id").eq("status", "active");
+      if (target === "all-active") q = q.eq("is_dormant", false);
       if (target === "mods") q = q.in("role", ["admin", "captain"]);
       if (target === "admins") q = q.eq("role", "admin");
       const { data } = await q;

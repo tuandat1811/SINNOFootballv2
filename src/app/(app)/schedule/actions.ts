@@ -192,7 +192,7 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
     }
     // Mỗi nhóm một lời nhắn: đã vote khung này / báo "Không đá được" trong đợt / còn lại
     const [{ data: active }, { data: skips }] = await Promise.all([
-      supabase.from("profiles").select("id").eq("status", "active"),
+      supabase.from("profiles").select("id, is_dormant").eq("status", "active"),
       proposal.round_id
         ? supabase.from("vote_round_skips").select("user_id").eq("round_id", proposal.round_id)
         : Promise.resolve({ data: [] as { user_id: string }[] }),
@@ -203,7 +203,8 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
     const url = `/matches/${matchId}`;
     after(() =>
       notifyEach(
-        (active ?? []).map(({ id }) => ({
+        // Người ngừng hoạt động chỉ được báo nếu chính họ đã vote khung này
+        (active ?? []).filter((p) => !p.is_dormant || voterIds.has(p.id)).map(({ id }) => ({
           userId: id as string,
           payload: {
             title,

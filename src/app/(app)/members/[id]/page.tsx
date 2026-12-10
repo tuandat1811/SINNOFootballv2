@@ -41,6 +41,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
             <PositionBadge position={m.position} />
             {m.role !== "member" && <Badge tone="red">{ROLE_LABEL[m.role]}</Badge>}
             {m.shirt_number != null && <Badge tone="navy">Áo số {m.shirt_number}</Badge>}
+            {m.is_dormant && <Badge>Ngừng hoạt động</Badge>}
           </div>
         </div>
         <dl className="mt-5 grid grid-cols-3 gap-2 text-center">

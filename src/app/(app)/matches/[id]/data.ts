@@ -26,7 +26,8 @@ export async function getMatchData(id: string) {
 
   const going = members.filter((p) => attendance.get(p.id) === "yes");
   const notGoing = members.filter((p) => attendance.get(p.id) === "no");
-  const noAnswer = members.filter((p) => !attendance.has(p.id));
+  // Người ngừng hoạt động không bị liệt vào "chưa trả lời"
+  const noAnswer = members.filter((p) => !attendance.has(p.id) && !p.is_dormant);
 
   const players: Player[] = [
     ...going.map((p) => ({ kind: "m" as const, id: p.id, name: p.nickname || p.full_name, position: p.position, secondary: secondary.get(p.id), skill: skills.get(p.id) ?? DEFAULT_SKILL, avatar_url: p.avatar_url })),

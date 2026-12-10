@@ -1,7 +1,7 @@
 "use client";
 import { useRef } from "react";
 
-type Person = { id: string; full_name: string; is_core: boolean };
+type Person = { id: string; full_name: string; is_core: boolean; dormant?: boolean; is_dormant?: boolean };
 
 /**
  * Danh sách checkbox chọn người phải đóng (name="member_ids"), kèm nút chọn nhanh.
@@ -31,6 +31,7 @@ export function MemberChecklist({
       el.checked = fn(el.dataset.core === "1", el.value);
     });
   const preset = defaultIds ? new Set(defaultIds) : null;
+  const isDormant = (p: Person) => !!(p.dormant ?? p.is_dormant);
   const btn = "rounded-full bg-canvas px-2.5 py-1 text-xs font-medium hover:bg-line";
 
   return (
@@ -53,12 +54,16 @@ export function MemberChecklist({
               type="checkbox"
               name="member_ids"
               value={p.id}
-              data-core={p.is_core ? "1" : "0"}
-              defaultChecked={preset ? preset.has(p.id) : defaultCore && p.is_core}
+              data-core={p.is_core && !isDormant(p) ? "1" : "0"}
+              defaultChecked={preset ? preset.has(p.id) : defaultCore && p.is_core && !isDormant(p)}
               className="size-4 accent-brand-red"
             />
             <span className="truncate">{p.full_name}</span>
-            {!p.is_core && <span className="text-xs text-muted">vãng lai</span>}
+            {isDormant(p) ? (
+              <span className="text-xs text-muted">ngừng hoạt động</span>
+            ) : (
+              !p.is_core && <span className="text-xs text-muted">vãng lai</span>
+            )}
           </label>
         ))}
       </div>

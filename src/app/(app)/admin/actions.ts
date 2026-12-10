@@ -55,6 +55,7 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
           skill,
           secondary_positions: secondary,
           is_core: fd.get("is_core") === "on",
+          is_dormant: fd.get("is_dormant") === "on",
         })
         .eq("id", id),
     );

@@ -95,6 +95,13 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
             <input type="checkbox" name="is_core" defaultChecked={m.is_core} className="size-4 accent-brand-red" />
             Thành viên chính thức (mặc định được chọn khi báo đóng quỹ)
           </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="is_dormant" defaultChecked={m.is_dormant} className="mt-0.5 size-4 shrink-0 accent-brand-red" />
+            <span>
+              Ngừng hoạt động
+              <span className="block text-xs text-muted">Vẫn dùng app bình thường nhưng không nhận nhắc nhở và thông báo chung. Khác &quot;Tạm khoá&quot; (không vào được app).</span>
+            </span>
+          </label>
           <SubmitButton className="w-full">Lưu</SubmitButton>
         </ActionForm>
       </Card>

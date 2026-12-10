@@ -13,6 +13,8 @@ export interface Profile {
   role: Role;
   status: Status;
   is_core: boolean;
+  /** Ngừng hoạt động: vẫn dùng app nhưng không nhận nhắc nhở / thông báo chung (migration 0014) */
+  is_dormant: boolean;
   created_at: string;
 }
 
@@ -23,7 +25,7 @@ export interface Profile {
  * (cột secondary_positions cũng bị chặn đọc trực tiếp từ migration 0012).
  */
 export const PROFILE_COLUMNS =
-  "id, full_name, nickname, phone, avatar_url, position, shirt_number, role, status, is_core, created_at";
+  "id, full_name, nickname, phone, avatar_url, position, shirt_number, role, status, is_core, is_dormant, created_at";
 
 /** Điểm trình độ mặc định (thang 1–5 sao) */
 export const DEFAULT_SKILL = 3;

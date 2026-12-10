@@ -14,7 +14,7 @@ import { VotePoll, type PollOption, type PollPerson } from "./vote-poll";
 
 export const metadata: Metadata = { title: "Lịch đá" };
 
-type Person = Pick<Profile, "id" | "full_name" | "nickname" | "avatar_url">;
+type Person = Pick<Profile, "id" | "full_name" | "nickname" | "avatar_url" | "is_dormant">;
 
 export default async function SchedulePage() {
   const me = await requireActive();
@@ -35,7 +35,7 @@ export default async function SchedulePage() {
   ] = await Promise.all([
     supabase.from("proposals").select("*").eq("status", "open").gte("starts_at", nowIso).order("starts_at"),
     supabase.from("proposal_votes").select("proposal_id, user_id"),
-    supabase.from("profiles").select("id, full_name, nickname, avatar_url").eq("status", "active"),
+    supabase.from("profiles").select("id, full_name, nickname, avatar_url, is_dormant").eq("status", "active"),
     supabase.from("matches").select("*").gte("starts_at", recentIso).order("starts_at"),
     supabase.from("matches").select("*").lt("starts_at", recentIso).order("starts_at", { ascending: false }).limit(10),
     supabase.from("match_attendance").select("match_id, status").eq("user_id", me.id),
@@ -139,7 +139,8 @@ export default async function SchedulePage() {
                     </div>
                     <p className="mt-2 text-sm">
                       <b>{voters.size}</b>
-                      <span className="text-muted">/{people.size} thành viên đã trả lời</span>
+                      {/* Người ngừng hoạt động chỉ được tính khi họ có trả lời */}
+                      <span className="text-muted">/{[...people.values()].filter((p) => !p.is_dormant || voters.has(p.id)).length} thành viên đã trả lời</span>
                       {!expired && list.length > 0 && <span className="text-muted"> · chạm để chọn, chọn được nhiều khung giờ</span>}
                     </p>
                     <div className="mt-3">

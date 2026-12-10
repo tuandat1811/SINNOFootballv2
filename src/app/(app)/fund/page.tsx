@@ -35,7 +35,7 @@ export default async function FundPage() {
     // Khoản đã thu: chỉ cần gần đây cho lịch sử
     supabase.from("dues").select("*").eq("status", "paid").order("paid_at", { ascending: false }).limit(60),
     supabase.from("expenses").select("*").order("spent_on", { ascending: false }).limit(60),
-    supabase.from("profiles").select("id, full_name, nickname, status, is_core").order("full_name"),
+    supabase.from("profiles").select("id, full_name, nickname, status, is_core, is_dormant").order("full_name"),
     admin
       ? supabase.from("matches").select("id, starts_at, location").order("starts_at", { ascending: false }).limit(10)
       : Promise.resolve({ data: [] }),
@@ -71,7 +71,7 @@ export default async function FundPage() {
   const people = new Map(((profData ?? []) as Profile[]).map((p) => [p.id, p]));
   const activePeople = [...people.values()]
     .filter((p) => p.status === "active")
-    .map((p) => ({ id: p.id, full_name: p.full_name, is_core: p.is_core }));
+    .map((p) => ({ id: p.id, full_name: p.full_name, is_core: p.is_core, dormant: p.is_dormant }));
   const income = Number(summary?.total_income ?? 0);
   const expense = Number(summary?.total_expense ?? 0);
   const outstanding = Number(summary?.total_outstanding ?? 0);

@@ -80,6 +80,7 @@ export default async function AdminPage() {
                 {p.role !== "member" && <Badge tone="red">{ROLE_LABEL[p.role]}</Badge>}
                 {p.status !== "active" && <Badge>{STATUS_LABEL[p.status]}</Badge>}
                 {!p.is_core && <Badge>Không đóng quỹ</Badge>}
+                {p.is_dormant && <Badge>Ngừng hoạt động</Badge>}
               </div>
             </div>
             {skills.has(p.id) && <Stars value={skills.get(p.id)!} />}

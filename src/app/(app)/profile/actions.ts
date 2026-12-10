@@ -69,3 +69,15 @@ export async function removePushSubscription(endpoint: string): Promise<ActionRe
     await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
   });
 }
+
+/** Tự bật / tắt "Ngừng hoạt động": vẫn dùng app nhưng không nhận nhắc nhở và thông báo chung */
+export async function setDormant(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await requireActive();
+    const dormant = fd.get("dormant") === "1";
+    const supabase = await createClient();
+    must(await supabase.from("profiles").update({ is_dormant: dormant }).eq("id", me.id));
+    revalidatePath("/", "layout");
+    return { ok: dormant ? "Đã chuyển sang ngừng hoạt động" : "Chào mừng bạn quay lại!" };
+  });
+}
