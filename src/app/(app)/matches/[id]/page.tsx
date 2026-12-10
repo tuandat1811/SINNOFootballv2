@@ -233,7 +233,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                   </ul>
                 )}
                 <SettleFeeForm
-                  key={[m.member_fee, m.guest_fee, m.fund_paid, m.total_cost, ...feeDefaultIds].join()}
+                  key={[m.member_fee, m.guest_fee, m.fund_paid, m.total_cost, expenseTotal, ...feeDefaultIds].join()}
                   matchId={m.id}
                   people={members}
                   goingIds={going.map((p) => p.id)}
@@ -250,7 +250,8 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                     memberFee: m.member_fee ?? null,
                     guestFee: m.guest_fee,
                     fundPaid: m.fund_paid ?? 0,
-                    totalCost: m.total_cost ?? (expenseTotal > 0 ? expenseTotal : null),
+                    // Có khoản chi ghi thêm sau khi chốt thì tổng chi phí tối thiểu phải bằng số đã ghi
+                    totalCost: m.total_cost != null ? Math.max(m.total_cost, expenseTotal) : expenseTotal > 0 ? expenseTotal : null,
                   }}
                   recordedCost={expenseTotal}
                   settled={m.member_fee != null}
