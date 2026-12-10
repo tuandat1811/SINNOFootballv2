@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Check, Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side, StarInput } from "@/components/ui";
+import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, PositionBadges, SectionTitle, Select, Side, StarInput } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
@@ -148,8 +148,10 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
             {going.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-4 py-2">
                 <Avatar name={p.full_name} url={p.avatar_url} size={32} />
-                <span className="flex-1 text-sm font-medium">{shortName(p)}</span>
-                <PositionBadge position={p.position} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{shortName(p)}</span>
+                <span className="flex shrink-0 gap-1">
+                  <PositionBadges position={p.position} secondary={p.secondary_positions} />
+                </span>
               </li>
             ))}
             {guests.map((g) => (

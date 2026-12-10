@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Avatar, Card, Field, Narrow, PageTitle, Select, StarInput } from "@/components/ui";
+import { Avatar, Card, cn, Field, Narrow, PageTitle, Select, StarInput } from "@/components/ui";
 import { isAdmin, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSkills } from "@/lib/skills";
-import { DEFAULT_SKILL, PROFILE_COLUMNS, type Profile } from "@/lib/types";
+import { DEFAULT_SKILL, POSITIONS, PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { updateMember } from "../../actions";
 
 export default async function AdminMemberPage({ params }: PageProps<"/admin/members/[id]">) {
@@ -55,6 +55,40 @@ export default async function AdminMemberPage({ params }: PageProps<"/admin/memb
             defaultValue={skills.get(m.id) ?? DEFAULT_SKILL}
             hint="Dùng để chia đội cân bằng. Chỉ admin và đội trưởng xem được."
           />
+          {/* key: sau khi lưu, React tự reset form – remount để ô tích theo giá trị mới */}
+          <fieldset key={(m.secondary_positions ?? []).join()}>
+            <legend className="mb-1.5 text-sm font-medium">Vị trí phụ</legend>
+            <div className="flex flex-wrap gap-2">
+              {POSITIONS.map((p) => {
+                const primary = p.value === m.position;
+                return (
+                  <label
+                    key={p.value}
+                    className={cn(
+                      "inline-flex h-9 cursor-pointer select-none items-center gap-1.5 rounded-full px-3 text-sm ring-1 ring-line",
+                      "has-[:checked]:bg-accent/10 has-[:checked]:font-semibold has-[:checked]:text-accent has-[:checked]:ring-accent/50",
+                      "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
+                      primary && "cursor-not-allowed opacity-50",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      name="secondary_positions"
+                      value={p.value}
+                      defaultChecked={!primary && m.secondary_positions?.includes(p.value)}
+                      disabled={primary}
+                      className="sr-only"
+                    />
+                    <span className="font-display text-xs font-bold">{p.value}</span> {p.label}
+                    {primary && <span className="text-xs">(chính)</span>}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {m.position ? "Vị trí chính do thành viên tự chọn trong hồ sơ." : "Thành viên này chưa chọn vị trí chính."} Vị trí phụ hiện cho mọi người xem.
+            </p>
+          </fieldset>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="is_core" defaultChecked={m.is_core} className="size-4 accent-brand-red" />
             Thành viên chính thức (mặc định được chọn khi báo đóng quỹ)

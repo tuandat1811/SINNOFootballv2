@@ -139,12 +139,30 @@ export function Alert({ tone = "red", children }: { tone?: "red" | "green" | "ye
   );
 }
 
-export function PositionBadge({ position }: { position: string | null }) {
+export function PositionBadge({ position, secondary = false }: { position: string | null; secondary?: boolean }) {
   if (!position) return null;
   return (
-    <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-md bg-brand-navy px-1 font-display text-[11px] font-bold text-white">
+    <span
+      title={secondary ? "Vị trí phụ" : undefined}
+      className={cn(
+        "inline-flex h-5 min-w-8 items-center justify-center rounded-md px-1 font-display text-[11px] font-bold",
+        secondary ? "text-accent ring-1 ring-inset ring-accent/40" : "bg-brand-navy text-white",
+      )}
+    >
       {position}
     </span>
+  );
+}
+
+/** Vị trí chính (nền đậm) + các vị trí phụ (viền), bỏ vị trí phụ trùng vị trí chính */
+export function PositionBadges({ position, secondary }: { position: string | null; secondary?: string[] | null }) {
+  return (
+    <>
+      <PositionBadge position={position} />
+      {(secondary ?? []).filter((p) => p !== position).map((p) => (
+        <PositionBadge key={p} position={p} secondary />
+      ))}
+    </>
   );
 }
 

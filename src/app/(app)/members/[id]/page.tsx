@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Phone } from "lucide-react";
-import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadge, Stars } from "@/components/ui";
+import { Avatar, Badge, buttonClass, Card, Narrow, PositionBadges, Stars } from "@/components/ui";
 import { isAdmin, isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
@@ -20,6 +20,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
   if (!data) notFound();
   const m = data as Profile;
   const skill = skills.get(m.id);
+  const secondary = (m.secondary_positions ?? []).filter((p) => p !== m.position);
 
   const { count: played } = await supabase
     .from("match_attendance")
@@ -38,7 +39,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
           <p className="font-display text-2xl font-bold">{m.full_name}</p>
           {m.nickname && <p className="-mt-2 text-muted">“{m.nickname}”</p>}
           <div className="flex flex-wrap justify-center gap-1.5">
-            <PositionBadge position={m.position} />
+            <PositionBadges position={m.position} secondary={m.secondary_positions} />
             {m.role !== "member" && <Badge tone="red">{ROLE_LABEL[m.role]}</Badge>}
             {m.shirt_number != null && <Badge tone="navy">Áo số {m.shirt_number}</Badge>}
           </div>
@@ -47,6 +48,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
           <div className="rounded-xl bg-canvas py-2">
             <dt className="text-xs text-muted">Vị trí</dt>
             <dd className="font-semibold">{POSITIONS.find((p) => p.value === m.position)?.label ?? "—"}</dd>
+            {secondary.length > 0 && <dd className="text-xs text-muted">Phụ: {secondary.join(", ")}</dd>}
           </div>
           <div className="rounded-xl bg-canvas py-2">
             <dt className="text-xs text-muted">Số buổi đá</dt>

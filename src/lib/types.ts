@@ -9,6 +9,8 @@ export interface Profile {
   phone: string | null;
   avatar_url: string | null;
   position: Position | null;
+  /** Vị trí phụ, do admin đặt (migration 0011) */
+  secondary_positions: Position[];
   shirt_number: number | null;
   role: Role;
   status: Status;
@@ -22,7 +24,7 @@ export interface Profile {
  * Điểm trình độ lấy qua getSkills() trong @/lib/skills.
  */
 export const PROFILE_COLUMNS =
-  "id, full_name, nickname, phone, avatar_url, position, shirt_number, role, status, is_core, created_at";
+  "id, full_name, nickname, phone, avatar_url, position, secondary_positions, shirt_number, role, status, is_core, created_at";
 
 /** Điểm trình độ mặc định (thang 1–5 sao) */
 export const DEFAULT_SKILL = 3;

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { notify } from "@/lib/notify";
 import { must, safe } from "@/lib/safe-action";
 import type { ActionResult } from "@/lib/action-result";
-import { DEFAULT_SKILL } from "@/lib/types";
+import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
 
 export async function reviewMember(_: ActionResult, fd: FormData): Promise<ActionResult> {
   return safe(async () => {
@@ -42,6 +42,10 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
       return { error: "Bạn không thể tự hạ quyền hoặc khoá chính mình" };
     }
     const supabase = await createClient();
+    // Vị trí phụ: chỉ nhận GK/DF/MF/FW, bỏ trùng và bỏ vị trí chính của người đó
+    const { data: cur } = await supabase.from("profiles").select("position").eq("id", id).maybeSingle();
+    const valid = POSITIONS.map((p) => p.value as string);
+    const secondary = valid.filter((p) => fd.getAll("secondary_positions").includes(p) && p !== cur?.position);
     must(
       await supabase
         .from("profiles")
@@ -49,6 +53,7 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
           role,
           status,
           skill,
+          secondary_positions: secondary,
           is_core: fd.get("is_core") === "on",
         })
         .eq("id", id),

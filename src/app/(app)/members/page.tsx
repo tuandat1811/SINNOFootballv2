@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Avatar, Badge, Card, PageTitle, PositionBadge, Stars } from "@/components/ui";
+import { Avatar, Badge, Card, PageTitle, PositionBadges, Stars } from "@/components/ui";
 import { isMod, requireActive } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSkills } from "@/lib/skills";
@@ -42,7 +42,7 @@ export default async function MembersPage() {
                       {m.nickname && <span className="font-normal text-muted"> · {m.nickname}</span>}
                     </p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <PositionBadge position={m.position} />
+                      <PositionBadges position={m.position} secondary={m.secondary_positions} />
                       {m.role !== "member" && <Badge tone="red">{ROLE_LABEL[m.role]}</Badge>}
                       {!m.is_core && <Badge>Vãng lai</Badge>}
                       {mod && skills.has(m.id) && <Stars value={skills.get(m.id)!} />}

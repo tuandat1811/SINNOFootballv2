@@ -49,7 +49,14 @@ export default async function ProfilePage() {
           <Field label="Số điện thoại">
             <Input name="phone" type="tel" defaultValue={me.phone ?? ""} />
           </Field>
-          <Field label="Vị trí sở trường">
+          <Field
+            label="Vị trí sở trường"
+            hint={
+              me.secondary_positions?.length
+                ? `Vị trí phụ (admin đặt): ${me.secondary_positions.filter((p) => p !== me.position).join(", ") || "—"}`
+                : undefined
+            }
+          >
             <Select name="position" defaultValue={me.position ?? ""}>
               <option value="">— Chưa chọn —</option>
               {POSITIONS.map((p) => (
