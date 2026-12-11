@@ -21,7 +21,8 @@ export default async function SchedulePage() {
   const mod = isMod(me);
   const supabase = await createClient();
   const nowIso = hoursAgoISO(0);
-  const recentIso = hoursAgoISO(3);
+  // Lấy rộng 1 ngày rồi tách theo giờ KẾT THÚC thật (bắt đầu + thời lượng): buổi đã đá xong không còn là "sắp tới"
+  const recentIso = hoursAgoISO(24);
 
   const [
     { data: proposalsData },
@@ -78,8 +79,13 @@ export default async function SchedulePage() {
       };
     });
   const attMap = new Map((myAtt ?? []).map((a) => [a.match_id, a.status as string]));
-  const upcoming = (upcomingData ?? []) as Match[];
-  const past = (pastData ?? []) as Match[];
+  const recent = (upcomingData ?? []) as Match[];
+  const upcoming = recent.filter((m) => !isPast(m.starts_at, m.duration_minutes));
+  // Buổi vừa đá xong trong ngày lên đầu danh sách "đã đá"
+  const past = [
+    ...recent.filter((m) => isPast(m.starts_at, m.duration_minutes)).reverse(),
+    ...((pastData ?? []) as Match[]),
+  ].slice(0, 10);
 
   const loose = proposals.filter((p) => !p.round_id);
 

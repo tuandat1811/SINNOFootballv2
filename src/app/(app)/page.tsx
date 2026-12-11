@@ -4,7 +4,7 @@ import { PushToggle } from "@/components/push-toggle";
 import { Badge, buttonClass, Card, Columns, Empty, Main, SectionTitle, Side } from "@/components/ui";
 import { UnsettledMatches } from "@/components/unsettled-matches";
 import { isMod, requireActive } from "@/lib/auth";
-import { deadlineLabel, formatTime, formatVND, formatWeekdayDate, hoursAgoISO, shortName } from "@/lib/format";
+import { deadlineLabel, formatTime, formatVND, formatWeekdayDate, hoursAgoISO, isPast, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { slotKey, TEAM_META } from "@/lib/teams";
 import type { Due, Match } from "@/lib/types";
@@ -12,11 +12,12 @@ import type { Due, Match } from "@/lib/types";
 export default async function HomePage() {
   const me = await requireActive();
   const supabase = await createClient();
-  const recentIso = hoursAgoISO(2);
+  // Buổi đang đá vẫn hiện; đá xong (bắt đầu + thời lượng) thì chuyển sang buổi kế tiếp
+  const recentIso = hoursAgoISO(24);
 
   const nowIso = hoursAgoISO(0);
   const [{ data: nextData }, { data: myDues }, { data: openData }, { data: myVotes }, { data: roundsData }, { data: mySkips }] = await Promise.all([
-    supabase.from("matches").select("*").eq("status", "scheduled").gte("starts_at", recentIso).order("starts_at").limit(1),
+    supabase.from("matches").select("*").eq("status", "scheduled").gte("starts_at", recentIso).order("starts_at").limit(5),
     supabase.from("dues").select("*").eq("member_id", me.id).neq("status", "paid"),
     supabase.from("proposals").select("id, round_id").eq("status", "open").gte("starts_at", nowIso),
     supabase.from("proposal_votes").select("proposal_id").eq("user_id", me.id),
@@ -33,7 +34,7 @@ export default async function HomePage() {
     const inRound = openList.filter((p) => p.round_id === r.id);
     return inRound.length > 0 && !skippedRounds.has(r.id) && !inRound.some((p) => myVoteIds.has(p.id));
   });
-  const next = (nextData?.[0] ?? null) as Match | null;
+  const next = ((nextData ?? []) as Match[]).find((m) => !isPast(m.starts_at, m.duration_minutes)) ?? null;
   const dues = (myDues ?? []) as Due[];
   const owe = dues.filter((d) => d.status === "unpaid").reduce((s, d) => s + d.amount, 0);
 
