@@ -11,6 +11,7 @@ import { slotKey, TEAM_META } from "@/lib/teams";
 import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
 import { addGuest, deleteMatch, removeGuest, setAttendance, setMatchStatus, updateMatch } from "./actions";
 import { SettleFeeForm } from "./settle-fee-form";
+import { AbsentButton } from "./absent-button";
 import { getMatchData } from "./data";
 
 export default async function MatchPage({ params }: PageProps<"/matches/[id]">) {
@@ -19,7 +20,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const mod = isMod(me);
   const data = await getMatchData(id);
   if (!data) notFound();
-  const { match: m, members, byId, attendance, guests, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues } = data;
+  const { match: m, members, byId, attendance, guests, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues, absentReasons } = data;
   const myStatus = attendance.get(me.id);
   const cancelled = m.status === "cancelled";
   const past = isPast(m.starts_at, m.duration_minutes);
@@ -92,12 +93,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
             {myStatus === "no" ? (
               <AttendanceChosen tone="gray">Đã báo vắng</AttendanceChosen>
             ) : (
-              <ActionForm action={setAttendance}>
-                <input type="hidden" name="match_id" value={m.id} />
-                <SubmitButton name="status" value="no" variant="secondary" className="w-full">
-                  {myStatus === "yes" ? "Báo vắng" : "Vắng"}
-                </SubmitButton>
-              </ActionForm>
+              <AbsentButton matchId={m.id} locked={!!m.teams_locked} label={myStatus === "yes" ? "Báo vắng" : "Vắng"} />
             )}
           </div>
         </Card>
@@ -191,7 +187,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         <div className="mt-3 space-y-2 text-sm">
           {notGoing.length > 0 && (
             <p className="text-muted">
-              <b className="text-fg">Vắng ({notGoing.length}):</b> {notGoing.map((p) => displayName(p)).join(", ")}
+              <b className="text-fg">Vắng ({notGoing.length}):</b> {notGoing.map((p) => displayName(p) + (absentReasons.get(p.id) ? ` – “${absentReasons.get(p.id)}”` : "")).join(", ")}
             </p>
           )}
           {noAnswer.length > 0 && (

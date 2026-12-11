@@ -8,7 +8,7 @@ export async function getMatchData(id: string) {
   const supabase = await createClient();
   const [{ data: match }, { data: att }, { data: guests }, { data: profiles }, { data: exp }, { data: guestDues }, skills, secondary] = await Promise.all([
     supabase.from("matches").select("*").eq("id", id).maybeSingle(),
-    supabase.from("match_attendance").select("user_id, status").eq("match_id", id),
+    supabase.from("match_attendance").select("user_id, status, reason").eq("match_id", id),
     supabase.from("match_guests").select("*").eq("match_id", id).order("created_at"),
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("status", "active").order("full_name"),
     supabase.from("expenses").select("id, amount").eq("match_id", id),
@@ -21,6 +21,9 @@ export async function getMatchData(id: string) {
   if (!match) return null;
   const members = (profiles ?? []) as Profile[];
   const byId = new Map(members.map((p) => [p.id, p]));
+  const absentReasons = new Map(
+    (att ?? []).filter((a) => a.status === "no" && a.reason).map((a) => [a.user_id as string, a.reason as string]),
+  );
   const attendance = new Map((att ?? []).map((a) => [a.user_id as string, a.status as "yes" | "no"]));
   const guestList = (guests ?? []) as Guest[];
 
@@ -55,5 +58,5 @@ export async function getMatchData(id: string) {
       .map((d) => [d.member_id as string, { id: d.id as string, status: d.status as DueStatus, amount: d.amount as number }]),
   );
 
-  return { match: match as Match, members, byId, attendance, guests: guestList, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues };
+  return { match: match as Match, members, byId, attendance, guests: guestList, going, notGoing, noAnswer, players, expenseTotal, guestDueStatus, memberDues, absentReasons };
 }

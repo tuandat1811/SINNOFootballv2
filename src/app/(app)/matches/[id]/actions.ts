@@ -22,34 +22,65 @@ export async function setAttendance(_: ActionResult, fd: FormData): Promise<Acti
     const me = await requireActive();
     const match_id = String(fd.get("match_id"));
     const status = fd.get("status") === "yes" ? "yes" : "no";
+    const reason = String(fd.get("reason") ?? "").trim().slice(0, 300) || null;
     const supabase = await createClient();
-    const { data: m } = await supabase
-      .from("matches")
-      .select("teams, teams_locked, status, starts_at, duration_minutes")
-      .eq("id", match_id)
-      .maybeSingle();
+    const [{ data: m }, { data: prev }] = await Promise.all([
+      supabase.from("matches").select("teams, teams_locked, status, starts_at, duration_minutes").eq("id", match_id).maybeSingle(),
+      supabase.from("match_attendance").select("status").eq("match_id", match_id).eq("user_id", me.id).maybeSingle(),
+    ]);
     if (!m) return { error: "Không tìm thấy buổi đá" };
     if (m.status === "cancelled") return { error: "Buổi đá đã bị huỷ" };
     if (isPast(m.starts_at, m.duration_minutes)) return { error: "Buổi đá đã kết thúc" };
+    const prevStatus = (prev?.status ?? null) as "yes" | "no" | null;
+    if (prevStatus === status) {
+      refresh(match_id);
+      return;
+    }
+    // Đội hình đã chốt mà báo vắng thì phải ghi lý do
+    if (status === "no" && m.teams_locked && !reason) return { error: "Đội hình đã chốt – vui lòng ghi lý do vắng" };
     must(
-      await supabase
-        .from("match_attendance")
-        .upsert({ match_id, user_id: me.id, status, updated_at: new Date().toISOString() }),
+      await supabase.from("match_attendance").upsert({
+        match_id,
+        user_id: me.id,
+        status,
+        reason: status === "no" ? reason : null,
+        updated_at: new Date().toISOString(),
+      }),
     );
-    // Báo vắng: trigger trong DB (migration 0018) tự bỏ người này khỏi đội hình
+
+    const url = `/matches/${match_id}`;
+    const why = reason ? ` Lý do: “${reason}”.` : "";
     if (status === "no") {
+      // Báo vắng: trigger trong DB (migration 0018) tự bỏ người này khỏi đội hình
       const teams = m.teams as Teams | null;
       const inTeam = (["a", "b"] as const).find((t) => teams?.[t]?.some((x) => x.kind === "m" && x.id === me.id));
-      if (inTeam) {
-        const teamName = inTeam === "a" ? "Đội Đỏ" : "Đội Vàng";
+      if (inTeam || m.teams_locked) {
+        const removed = inTeam ? ` – đã tự bỏ khỏi ${inTeam === "a" ? "Đội Đỏ" : "Đội Vàng"}` : "";
         after(() =>
-          notify("mods", {
-            title: m.teams_locked ? "Có người báo vắng sau khi chốt đội" : "Có người báo vắng (đội hình nháp)",
-            body: `${me.full_name} báo không tham gia – đã tự bỏ khỏi ${teamName}. Xem lại đội hình nhé.`,
-            url: `/matches/${match_id}`,
-          }),
+          notify(
+            "mods",
+            {
+              title: m.teams_locked ? "🚫 Có người báo vắng sau khi chốt đội" : "🚫 Có người báo vắng (đội hình nháp)",
+              body: `${me.full_name} báo không tham gia${removed}.${why} Xem lại đội hình nhé.`,
+              url,
+            },
+            { excludeUserId: me.id },
+          ),
         );
       }
+    } else if (m.teams_locked) {
+      // Tham gia sau khi đã chốt đội: chưa có trong đội hình → cần chia lại
+      after(() =>
+        notify(
+          "mods",
+          {
+            title: prevStatus === "no" ? "🔄 Có người đổi ý, tham gia lại" : "➕ Có người tham gia sau khi chốt đội",
+            body: `${me.full_name} ${prevStatus === "no" ? "đã báo vắng nhưng giờ tham gia được" : "vừa xác nhận tham gia"}. Cần chia đội lại.`,
+            url: `/matches/${match_id}/teams`,
+          },
+          { excludeUserId: me.id },
+        ),
+      );
     }
     refresh(match_id);
   });
