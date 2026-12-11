@@ -25,7 +25,7 @@ export async function setAttendance(_: ActionResult, fd: FormData): Promise<Acti
     const supabase = await createClient();
     const { data: m } = await supabase
       .from("matches")
-      .select("teams_locked, status, starts_at, duration_minutes")
+      .select("teams, teams_locked, status, starts_at, duration_minutes")
       .eq("id", match_id)
       .maybeSingle();
     if (!m) return { error: "Không tìm thấy buổi đá" };
@@ -36,10 +36,20 @@ export async function setAttendance(_: ActionResult, fd: FormData): Promise<Acti
         .from("match_attendance")
         .upsert({ match_id, user_id: me.id, status, updated_at: new Date().toISOString() }),
     );
-    if (m.teams_locked && status === "no") {
-      after(() =>
-        notify("mods", { title: "Có người báo vắng sau khi chốt đội", body: `${me.full_name} báo không tham gia.`, url: `/matches/${match_id}` }),
-      );
+    // Báo vắng: trigger trong DB (migration 0018) tự bỏ người này khỏi đội hình
+    if (status === "no") {
+      const teams = m.teams as Teams | null;
+      const inTeam = (["a", "b"] as const).find((t) => teams?.[t]?.some((x) => x.kind === "m" && x.id === me.id));
+      if (inTeam) {
+        const teamName = inTeam === "a" ? "Đội Đỏ" : "Đội Vàng";
+        after(() =>
+          notify("mods", {
+            title: m.teams_locked ? "Có người báo vắng sau khi chốt đội" : "Có người báo vắng (đội hình nháp)",
+            body: `${me.full_name} báo không tham gia – đã tự bỏ khỏi ${teamName}. Xem lại đội hình nhé.`,
+            url: `/matches/${match_id}`,
+          }),
+        );
+      }
     }
     refresh(match_id);
   });
