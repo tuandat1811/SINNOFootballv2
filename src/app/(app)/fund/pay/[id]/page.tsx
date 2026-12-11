@@ -7,34 +7,21 @@ import { SubmitButton } from "@/components/submit-button";
 import { Alert, Badge, Card, Narrow, PageTitle } from "@/components/ui";
 import { CircleCheck } from "lucide-react";
 import { isMod, requireActive } from "@/lib/auth";
-import { bankName, vietQrUrl } from "@/lib/banks";
-import { formatDateTime, formatVND, shortName, toTransferText } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
-import type { Due, Settings } from "@/lib/types";
+import { bankName } from "@/lib/banks";
+import { formatDateTime, formatVND } from "@/lib/format";
 import { confirmDue, rejectReport, reportPaid } from "../../actions";
+import { getPayInfo } from "./pay-info";
+import { SaveQrButton } from "./save-qr-button";
 
 export const metadata: Metadata = { title: "Thanh toán" };
 
 export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
   const { id } = await params;
   const me = await requireActive();
-  const supabase = await createClient();
-  const [{ data: dueData }, { data: s }] = await Promise.all([
-    supabase.from("dues").select("*").eq("id", id).maybeSingle(),
-    supabase.from("settings").select("*").eq("id", 1).single(),
-  ]);
-  if (!dueData) notFound();
-  const due = dueData as Due;
-  const settings = s as Settings;
-  // Nội dung chuyển khoản mang tên người phải trả (không phải người đang xem, vd. admin mở hộ)
-  let payer = due.guest_name ?? "";
-  if (due.member_id === me.id) payer = shortName(me);
-  else if (due.member_id) {
-    const { data: p } = await supabase.from("profiles").select("full_name, nickname").eq("id", due.member_id).maybeSingle();
-    if (p) payer = shortName(p);
-  }
-  const content = toTransferText(`SINNO ${due.code} ${payer}`).slice(0, 25);
-  const ready = settings.bank_bin && settings.bank_account;
+  const info = await getPayInfo(id, me);
+  if (!info) notFound();
+  const { due, settings, payer, content, qr } = info;
+  const saveQr = <SaveQrButton href={`/fund/pay/${due.id}/qr`} name={`SINNO-${due.code}-QR`} />;
   const mine = due.member_id === me.id;
   const mod = isMod(me);
   // Người thu mở khoản đang chờ xác nhận của người khác: chỉ cần nút xác nhận, không cần mã QR
@@ -56,21 +43,14 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
         </div>
 
         {showQr &&
-          (ready ? (
+          (qr?.kind === "vietqr" ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={vietQrUrl({
-                  bin: settings.bank_bin!,
-                  account: settings.bank_account!,
-                  accountName: settings.account_name,
-                  amount: due.amount,
-                  content,
-                })}
-                alt="Mã VietQR"
-                className="mx-auto mt-4 w-full max-w-72 rounded-2xl ring-1 ring-line"
-              />
-              <p className="mt-2 text-xs text-muted">Mở app ngân hàng → Quét QR. Số tiền và nội dung đã được điền sẵn.</p>
+              <img src={qr.url} alt="Mã VietQR" className="mx-auto mt-4 w-full max-w-72 rounded-2xl ring-1 ring-line" />
+              {saveQr}
+              <p className="mt-2 text-xs text-muted">
+                Lưu ảnh QR → mở app ngân hàng → Quét QR → chọn ảnh vừa lưu. Số tiền và nội dung đã được điền sẵn.
+              </p>
               <dl className="mt-4 space-y-2 text-left text-sm">
                 <Row label="Ngân hàng" value={bankName(settings.bank_bin)} />
                 <Row label="Số tài khoản" value={settings.bank_account!} copy />
@@ -79,10 +59,11 @@ export default async function PayPage({ params }: PageProps<"/fund/pay/[id]">) {
                 <Row label="Nội dung" value={content} copy />
               </dl>
             </>
-          ) : settings.qr_image_url ? (
+          ) : qr ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={settings.qr_image_url} alt="Mã QR nhận tiền" className="mx-auto mt-4 w-full max-w-72 rounded-2xl ring-1 ring-line" />
+              <img src={qr.url} alt="Mã QR nhận tiền" className="mx-auto mt-4 w-full max-w-72 rounded-2xl ring-1 ring-line" />
+              {saveQr}
               <div className="mt-3">
                 <Alert tone="yellow">Quét mã QR rồi tự nhập đúng số tiền và nội dung bên dưới.</Alert>
               </div>
