@@ -234,6 +234,37 @@ export async function deleteMatch(_: ActionResult, fd: FormData): Promise<Action
   return res;
 }
 
+/** Bỏ 1 người (thành viên hoặc khách) khỏi đội hình ngay ở trang buổi đá, không cần mở trang chia đội. */
+export async function removeFromTeams(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await requireMod();
+    const matchId = String(fd.get("match_id"));
+    const kind = fd.get("kind") === "g" ? "g" : "m";
+    const slotId = String(fd.get("slot_id"));
+    const supabase = await createClient();
+    const { data: m } = await supabase.from("matches").select("teams, starts_at").eq("id", matchId).maybeSingle();
+    const teams = m?.teams as Teams | null;
+    if (!m || !teams) return { error: "Buổi này chưa có đội hình" };
+    const keep = (list: Teams["a"]) => list.filter((s) => !(s.kind === kind && s.id === slotId));
+    const next: Teams = { ...teams, a: keep(teams.a), b: keep(teams.b) };
+    if (next.a.length === teams.a.length && next.b.length === teams.b.length) {
+      refresh(matchId);
+      return { error: "Người này không còn trong đội hình" };
+    }
+    must(await supabase.from("matches").update({ teams: next }).eq("id", matchId));
+    if (kind === "m" && slotId !== me.id) {
+      after(() =>
+        notify([slotId], {
+          title: "👕 Đội hình thay đổi",
+          body: `Bạn đã được bỏ ra khỏi đội hình buổi ${formatDateTime(m.starts_at)}.`,
+          url: `/matches/${matchId}`,
+        }),
+      );
+    }
+    refresh(matchId);
+  });
+}
+
 export async function saveTeams(matchId: string, teams: Teams, lock: boolean): Promise<ActionResult> {
   return safe(async () => {
     await requireMod();

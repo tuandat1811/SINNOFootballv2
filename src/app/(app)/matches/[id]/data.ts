@@ -33,7 +33,7 @@ export async function getMatchData(id: string) {
   const noAnswer = members.filter((p) => !attendance.has(p.id) && !p.is_dormant);
 
   const players: Player[] = [
-    ...going.map((p) => ({ kind: "m" as const, id: p.id, name: p.nickname || p.full_name, position: p.position, secondary: secondary.get(p.id), skill: skills.get(p.id) ?? DEFAULT_SKILL, avatar_url: p.avatar_url })),
+    ...going.map((p) => ({ kind: "m" as const, id: p.id, name: p.full_name, position: p.position, secondary: secondary.get(p.id), skill: skills.get(p.id) ?? DEFAULT_SKILL, avatar_url: p.avatar_url })),
     ...guestList.map((g) => ({
       kind: "g" as const,
       id: g.id,

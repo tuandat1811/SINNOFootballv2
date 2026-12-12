@@ -116,7 +116,8 @@ export function TeamEditor({
 
       {locked && <Alert tone="yellow">Đội hình đã được chốt. Lưu lại sẽ cập nhật đội hình chính thức.</Alert>}
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* 2 đội xếp trên dưới: đủ chỗ cho tên thật đầy đủ trên điện thoại */}
+      <div className="space-y-3">
         {(["a", "b"] as const).map((t) => (
           <div key={t}>
             <button
@@ -149,7 +150,7 @@ export function TeamEditor({
       {pool.length > 0 && (
         <div>
           <p className="mb-1 text-sm font-semibold">Chưa xếp đội ({pool.length})</p>
-          <ul className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1.5 ring-1 ring-line">
+          <ul className="grid grid-cols-1 gap-1 rounded-2xl bg-surface p-1.5 ring-1 ring-line sm:grid-cols-2">
             {pool.map((p) => (
               <PlayerChip key={slotKey(p)} p={p} selected={selected === slotKey(p)} onTap={() => onTap(slotKey(p))} />
             ))}

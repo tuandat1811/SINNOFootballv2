@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, Coins, MapPin, Shuffle, Trash2, UserPlus } from "lucide-react";
+import { Check, Coins, MapPin, Shuffle, Trash2, UserPlus, X } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Avatar, Badge, buttonClass, Card, cn, Columns, Field, Input, Main, PositionBadge, SectionTitle, Select, Side, StarInput } from "@/components/ui";
@@ -9,7 +9,7 @@ import { isMod, requireActive } from "@/lib/auth";
 import { displayName, formatTime, formatVND, formatWeekdayDate, isoToVnLocal, isPast, shortName } from "@/lib/format";
 import { slotKey, TEAM_META } from "@/lib/teams";
 import { DEFAULT_SKILL, POSITIONS } from "@/lib/types";
-import { addGuest, deleteMatch, removeGuest, setAttendance, setMatchStatus, updateMatch } from "./actions";
+import { addGuest, deleteMatch, removeFromTeams, removeGuest, setAttendance, setMatchStatus, updateMatch } from "./actions";
 import { SettleFeeForm } from "./settle-fee-form";
 import { AbsentButton } from "./absent-button";
 import { getMatchData } from "./data";
@@ -124,6 +124,21 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
                             {p.name}
                             {p.kind === "g" && <span className="ml-1 whitespace-nowrap text-[10px] font-normal text-muted">khách</span>}
                           </span>
+                          {mod && m.teams_locked && !cancelled && (
+                            <ActionForm action={removeFromTeams} inlineSuccess={false}>
+                              <input type="hidden" name="match_id" value={m.id} />
+                              <input type="hidden" name="kind" value={s.kind} />
+                              <input type="hidden" name="slot_id" value={s.id} />
+                              <SubmitButton
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Xoá ${p.name} khỏi đội hình`}
+                                confirm={`Xoá ${p.name} khỏi ${TEAM_META[t].name}?${p.kind === "m" && s.id !== me.id ? " Người này sẽ nhận thông báo." : ""}`}
+                              >
+                                <X className="size-4" />
+                              </SubmitButton>
+                            </ActionForm>
+                          )}
                         </li>
                       );
                     })}
