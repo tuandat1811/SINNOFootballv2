@@ -47,14 +47,16 @@ export default async function SchedulePage() {
   ]);
 
   const proposals = (proposalsData ?? []) as Proposal[];
-  const rounds = (roundsData ?? []) as VoteRound[];
+  // Đợt đã huỷ lịch quá 1 ngày thì ẩn đi
+  const hideCancelledBefore = Date.parse(hoursAgoISO(24));
+  const rounds = ((roundsData ?? []) as VoteRound[]).filter((r) => !r.cancelled_at || Date.parse(r.cancelled_at) > hideCancelledBefore);
   // Khung giờ còn mở nhưng thuộc đợt đã hết hạn lâu hơn 3 ngày → vẫn lấy đợt đó để hiển thị đúng (đã khoá)
   const missingRoundIds = [
     ...new Set(proposals.map((p) => p.round_id).filter((id): id is string => !!id && !rounds.some((r) => r.id === id))),
   ];
   if (missingRoundIds.length) {
     const { data } = await supabase.from("vote_rounds").select("*").in("id", missingRoundIds);
-    rounds.unshift(...((data ?? []) as VoteRound[]));
+    rounds.unshift(...((data ?? []) as VoteRound[]).filter((r) => !r.cancelled_at || Date.parse(r.cancelled_at) > hideCancelledBefore));
     rounds.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }
   const people = new Map(((profilesData ?? []) as Person[]).map((p) => [p.id, p]));
