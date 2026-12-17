@@ -158,6 +158,8 @@ export interface VoteRound {
   deadline: string;
   reminded_2d: boolean;
   reminded_1d: boolean;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
   created_by: string | null;
   created_at: string;
 }

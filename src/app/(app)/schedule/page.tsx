@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Clock, Lock, Plus, Trash2 } from "lucide-react";
+import { CalendarCheck, CalendarX, ChevronRight, Clock, Lock, Plus, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, cn, Columns, Empty, Field, Input, Main, PageTitle, SectionTitle, Side } from "@/components/ui";
@@ -9,6 +9,7 @@ import { deadlineLabel, formatDateTime, formatTime, formatWeekdayDate, hoursAgoI
 import { createClient } from "@/lib/supabase/server";
 import type { Match, Profile, Proposal, VoteRound } from "@/lib/types";
 import { createProposal, createRound, deleteRound, updateRound } from "./actions";
+import { RoundDecision } from "./round-decision";
 import { SlotsInput } from "./slots-input";
 import { VotePoll, type PollOption, type PollPerson } from "./vote-poll";
 
@@ -57,6 +58,20 @@ export default async function SchedulePage() {
     rounds.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }
   const people = new Map(((profilesData ?? []) as Person[]).map((p) => [p.id, p]));
+  // Khung giờ đã chốt của từng đợt (đợt đã chốt thì không hiện nút Chốt / Huỷ nữa)
+  const roundIds = rounds.map((r) => r.id);
+  const { data: chosenData } = roundIds.length
+    ? await supabase.from("proposals").select("id, round_id, starts_at").eq("status", "chosen").in("round_id", roundIds).order("starts_at")
+    : { data: [] as Pick<Proposal, "id" | "round_id" | "starts_at">[] };
+  const chosenIds = (chosenData ?? []).map((p) => p.id);
+  const { data: chosenMatches } = chosenIds.length
+    ? await supabase.from("matches").select("id, proposal_id").in("proposal_id", chosenIds)
+    : { data: [] as Pick<Match, "id" | "proposal_id">[] };
+  const matchOf = new Map((chosenMatches ?? []).map((m) => [m.proposal_id, m.id]));
+  const chosenBy = new Map<string, { starts_at: string; matchId?: string }[]>();
+  for (const p of chosenData ?? [])
+    chosenBy.set(p.round_id!, [...(chosenBy.get(p.round_id!) ?? []), { starts_at: p.starts_at, matchId: matchOf.get(p.id) }]);
+
   const votesBy = new Map<string, string[]>();
   for (const v of votesData ?? []) votesBy.set(v.proposal_id, [...(votesBy.get(v.proposal_id) ?? []), v.user_id]);
   const skipsBy = new Map<string, string[]>();
@@ -121,6 +136,9 @@ export default async function SchedulePage() {
               const voters = new Set([...list.flatMap((p) => votesBy.get(p.id) ?? []), ...skippers]);
               const expired = isPast(r.deadline);
               const iVoted = voters.has(me.id);
+              const cancelled = !!r.cancelled_at;
+              const chosen = chosenBy.get(r.id) ?? [];
+              const options = toOptions(list);
               return (
                 <section key={r.id}>
                   <Card className={cn(expired ? "bg-canvas" : "border-l-4 border-l-brand-red")}>
@@ -132,7 +150,15 @@ export default async function SchedulePage() {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {expired ? (
+                        {cancelled ? (
+                          <Badge tone="red">
+                            <CalendarX className="mr-1 size-3" /> Đã huỷ lịch
+                          </Badge>
+                        ) : chosen.length > 0 ? (
+                          <Badge tone="green">
+                            <CalendarCheck className="mr-1 size-3" /> Đã chốt lịch
+                          </Badge>
+                        ) : expired ? (
                           <Badge>
                             <Lock className="mr-1 size-3" /> Đã khoá vote
                           </Badge>
@@ -142,6 +168,22 @@ export default async function SchedulePage() {
                         {!expired && (iVoted ? <Badge tone="green">Bạn đã vote</Badge> : <Badge tone="yellow">Bạn chưa vote</Badge>)}
                       </div>
                     </div>
+                    {cancelled && (
+                      <p className="mt-2 rounded-xl bg-brand-red/10 px-3 py-2 text-sm text-brand-red dark:bg-brand-red/20 dark:text-red-300">
+                        <b>Lý do huỷ:</b> {r.cancel_reason}
+                      </p>
+                    )}
+                    {chosen.map((c) => (
+                      <Link
+                        key={c.starts_at + (c.matchId ?? "")}
+                        href={c.matchId ? `/matches/${c.matchId}` : "#"}
+                        className="mt-2 flex items-center gap-2 rounded-xl bg-canvas px-3 py-2 text-sm font-semibold hover:ring-1 hover:ring-line"
+                      >
+                        <CalendarCheck className="size-4 shrink-0 text-accent" />
+                        <span className="min-w-0 flex-1 capitalize">Đã chốt: {formatDateTime(c.starts_at)}</span>
+                        <ChevronRight className="size-4 shrink-0 text-muted" />
+                      </Link>
+                    ))}
                     <p className="mt-2 text-sm">
                       <b>{voters.size}</b>
                       {/* Người ngừng hoạt động chỉ được tính khi họ có trả lời */}
@@ -155,14 +197,21 @@ export default async function SchedulePage() {
                         </p>
                       )}
                       <VotePoll
-                        options={toOptions(list)}
+                        options={options}
                         meId={me.id}
-                        mod={mod}
+                        mod={mod && !cancelled}
                         locked={expired}
                         roundId={r.id}
                         skippers={skippers.flatMap(toPerson)}
                       />
                     </div>
+                    {mod && expired && !cancelled && chosen.length === 0 && (
+                      <RoundDecision
+                        roundId={r.id}
+                        title={r.title}
+                        options={options.map((o) => ({ id: o.id, label: o.label, sub: o.sub, votes: o.voters.length }))}
+                      />
+                    )}
                     {mod && (
                       <details className="mt-2 text-sm">
                         <summary className="cursor-pointer text-muted">Sửa hạn chót / xoá đợt</summary>

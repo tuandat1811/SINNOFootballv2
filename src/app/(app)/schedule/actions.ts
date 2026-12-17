@@ -156,6 +156,10 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
     const { data: p } = await supabase.from("proposals").select("*").eq("id", proposal_id).single();
     const proposal = p as Proposal | null;
     if (!proposal || proposal.status !== "open") return { error: "Đề xuất không còn mở" };
+    if (proposal.round_id) {
+      const { data: r } = await supabase.from("vote_rounds").select("cancelled_at").eq("id", proposal.round_id).maybeSingle();
+      if (r?.cancelled_at) return { error: "Đợt vote này đã huỷ lịch đá" };
+    }
 
     // "Giữ chỗ" đề xuất trước (chỉ thành công nếu còn open) để 2 người bấm chốt cùng lúc
     // không tạo ra 2 buổi đá trùng nhau.
@@ -223,6 +227,43 @@ export async function chooseProposal(_: ActionResult, fd: FormData): Promise<Act
   });
   if (matchId) redirect(`/matches/${matchId}`);
   return res;
+}
+
+/** Huỷ lịch đá của một đợt vote đã hết hạn chót, kèm lý do, rồi báo cho mọi người */
+export async function cancelRound(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await requireMod();
+    const id = String(fd.get("round_id") ?? "");
+    const reason = String(fd.get("reason") ?? "").trim();
+    if (!reason) return { error: "Nhập lý do huỷ" };
+    if (reason.length > 300) return { error: "Lý do tối đa 300 ký tự" };
+    const supabase = await createClient();
+    const { data: r } = await supabase.from("vote_rounds").select("title, deadline, cancelled_at").eq("id", id).maybeSingle();
+    if (!r) return { error: "Không tìm thấy đợt vote" };
+    if (r.cancelled_at) return { error: "Đợt vote này đã huỷ lịch rồi" };
+    if (new Date(r.deadline).getTime() > Date.now()) return { error: "Chỉ huỷ được sau hạn chót" };
+    const { data: chosen } = await supabase.from("proposals").select("id").eq("round_id", id).eq("status", "chosen").limit(1);
+    if (chosen?.length) return { error: "Đợt này đã chốt lịch – hãy huỷ trong trang buổi đá" };
+    const { data: updated } = must(
+      await supabase
+        .from("vote_rounds")
+        .update({ cancelled_at: new Date().toISOString(), cancel_reason: reason })
+        .eq("id", id)
+        .is("cancelled_at", null)
+        .select("id"),
+    );
+    if (!updated?.length) return { error: "Đợt vote này vừa được xử lý bởi người khác" };
+    after(() =>
+      notify("all-active", {
+        title: `❌ Huỷ lịch đá: ${r.title}`,
+        body: `Lý do: ${reason}`,
+        url: "/schedule",
+      }),
+    );
+    revalidatePath("/schedule");
+    revalidatePath("/");
+    return { ok: "Đã huỷ lịch đá và báo cho mọi người" };
+  });
 }
 
 export async function createRound(_: ActionResult, fd: FormData): Promise<ActionResult> {
